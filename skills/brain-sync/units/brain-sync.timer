@@ -2,9 +2,11 @@
 Description=brain-sync (every 2 minutes)
 
 [Timer]
-OnBootSec=1min
-OnUnitActiveSec=2min
+# Clock-based, see brain-sync-check.timer for why not OnBootSec + OnUnitActiveSec.
+OnStartupSec=1min
+OnCalendar=*:0/2
 AccuracySec=10s
+Persistent=true
 
 [Install]
 WantedBy=timers.target

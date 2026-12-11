@@ -274,7 +274,7 @@ bash <vault>/.agents/skills/brain-sync/scripts/setup-device.sh <remote-url> <vau
 python3 <vault>/.agents/skills/brain-sync/scripts/check.py --short                    # health
 ```
 
-It commits, pulls with rebase and pushes every 2 minutes, never force-pushes, and checks every 15 minutes. It can also share the Claude Code memory folder between devices.
+It commits, pulls with rebase and pushes every 2 minutes, never force-pushes, and checks every 15 minutes. The timers follow the clock, so a late login does not stop them, and the check reports a timer that has no next run. It can also share the Claude Code memory folder between devices.
 
 ## Install options, update, uninstall
 

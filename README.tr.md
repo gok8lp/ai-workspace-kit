@@ -274,7 +274,7 @@ bash <vault>/.agents/skills/brain-sync/scripts/setup-device.sh <uzak-url> <vault
 python3 <vault>/.agents/skills/brain-sync/scripts/check.py --short                    # durum
 ```
 
-2 dakikada bir commit atar, rebase ile çeker ve gönderir; asla zorla göndermez (force-push yok) ve 15 dakikada bir denetler. Claude Code hafıza klasörünü de cihazlar arasında paylaşabilir.
+2 dakikada bir commit atar, rebase ile çeker ve gönderir; asla zorla göndermez (force-push yok) ve 15 dakikada bir denetler. Zamanlayıcılar saate göre çalışır, oturum geç açılsa da durmaz; denetim, sonraki çalışması olmayan zamanlayıcıyı sorun olarak bildirir. Claude Code hafıza klasörünü de cihazlar arasında paylaşabilir.
 
 ## Kurulum seçenekleri, güncelleme, kaldırma
 

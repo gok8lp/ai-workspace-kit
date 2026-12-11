@@ -12,6 +12,13 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# Stands in for the user's systemd, so the tests never read the real timers.
+FAKE_SYSTEMCTL = """#!/bin/sh
+case "$*" in
+  *list-unit-files*) for t in $FAKE_TIMERS; do echo "$t enabled enabled"; done ;;
+  *show*) printf '%s\\n' "$FAKE_SHOW" ;;
+esac
+"""
 
 
 def git(cwd, *args):
@@ -32,8 +39,13 @@ class BrainSyncTest(unittest.TestCase):
         git(self.vault, "commit", "-q", "-m", "init")
         git(self.vault, "remote", "add", "origin", str(self.remote))
         git(self.vault, "push", "-q", "origin", "main")
+        bin_dir = self.base / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "systemctl").write_text(FAKE_SYSTEMCTL)
+        (bin_dir / "systemctl").chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.base / "home"), AI_KIT_VAULT=str(self.vault),
-                        XDG_STATE_HOME=str(self.base / "state"))
+                        XDG_STATE_HOME=str(self.base / "state"), FAKE_TIMERS="", FAKE_SHOW="",
+                        PATH=str(bin_dir) + os.pathsep + os.environ["PATH"])
 
     def run_script(self, name, *args):
         return subprocess.run([sys.executable, str(HERE / name), *args], capture_output=True,
@@ -57,6 +69,14 @@ class BrainSyncTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("changed", git(self.remote, "show", "main:note.md"))
         self.assertEqual(self.check()[0], 0)
+
+    def test_dead_timer_is_problem(self):
+        self.env["FAKE_TIMERS"] = "brain-sync-check.timer"
+        self.env["FAKE_SHOW"] = ("Id=brain-sync-check.timer\nActiveState=active\n"
+                                 "NextElapseUSecRealtime=\nNextElapseUSecMonotonic=infinity")
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("dead (no next run): brain-sync-check.timer", " ".join(out["problems"]))
 
     def test_no_timer_reports_exit_2(self):
         result = self.run_script("check.py", "--short")

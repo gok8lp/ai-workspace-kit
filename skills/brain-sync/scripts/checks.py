@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from common import git, memory_dir, project_slug, vault, workspace
+from common import git, memory_dir, project_slug, run, vault, workspace
 
 
 def remote_name():
@@ -57,6 +57,42 @@ def in_sync(remote, branch):
     if dirty:
         parts.append(f"{len(dirty.splitlines())} uncommitted files")
     return (not parts), ("in sync" if not parts else ", ".join(parts))
+
+
+def dead_from_show(output):
+    """Names of dead timers in `systemctl show -p Id -p ActiveState -p SubState -p NextElapse...` output.
+
+    Dead = active, but neither a calendar nor a monotonic next run. A timer whose service is running
+    right now (SubState=running) has no next run yet either; that is normal, not dead.
+    Blocks are separated by a blank line.
+    """
+    empty = ("", "0", "n/a", "infinity")
+    dead = []
+    for block in output.strip().split("\n\n"):
+        fields = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+        if fields.get("ActiveState") != "active" or fields.get("SubState") == "running":
+            continue
+        if (fields.get("NextElapseUSecRealtime", "") in empty
+                and fields.get("NextElapseUSecMonotonic", "") in empty):
+            dead.append(fields.get("Id", "?"))
+    return dead
+
+
+def dead_timers():
+    """Is any brain-sync*.timer active but without a next run?"""
+    code, output = run(["systemctl", "--user", "list-unit-files", "brain-sync*.timer", "--no-legend"], timeout=15)
+    # Exit code 1 means no match or no systemd user manager; both mean nothing to check.
+    names = [line.split()[0] for line in output.splitlines() if line.strip()] if code == 0 else []
+    if not names:
+        return True, "no brain-sync timers (skipped)"
+    code, output = run(["systemctl", "--user", "show", *names, "-p", "Id", "-p", "ActiveState", "-p", "SubState",
+                        "-p", "NextElapseUSecRealtime", "-p", "NextElapseUSecMonotonic"], timeout=15)
+    if code != 0:
+        return True, "could not read timer state (skipped)"
+    dead = dead_from_show(output)
+    if not dead:
+        return True, "all alive"
+    return False, "dead (no next run): " + ", ".join(dead) + "; run install-timer.sh again"
 
 
 def memory_link():

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""brain-sync check: is the vault's git sync and the Claude memory link healthy?
+"""brain-sync check: is the vault's git sync, the Claude memory link and the timers healthy?
 
 Exit code: 0 ok, 1 problem, 2 no check timer on this device.
   --short           one line summary (for session start)
@@ -38,6 +38,7 @@ def run_checks(fake_age=None):
             results["sync"] = checks.in_sync(remote, branch)
     results["operation"] = checks.unfinished_operation()
     results["memory"] = checks.memory_link()
+    results["timers"] = checks.dead_timers()
     if results.get("sync", (False,))[0] and results["remote"][0]:
         state["last_good"] = now()
     if fake_age is not None:

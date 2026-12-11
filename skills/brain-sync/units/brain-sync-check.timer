@@ -2,8 +2,11 @@
 Description=brain-sync check (every 15 minutes)
 
 [Timer]
-OnBootSec=2min
-OnUnitActiveSec=15min
+# Clock-based: OnCalendar always has a next run. OnBootSec + OnUnitActiveSec is fragile:
+# if the user session starts after the boot trigger has passed, the timer never fires
+# and stays active with no next run. OnStartupSec runs it once soon after login.
+OnStartupSec=2min
+OnCalendar=*:0/15
 AccuracySec=1min
 Persistent=true
 

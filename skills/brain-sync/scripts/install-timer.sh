@@ -49,6 +49,8 @@ done
 
 systemctl --user daemon-reload
 for unit in "${units[@]}"; do
-  systemctl --user enable --now "$unit.timer"
+  systemctl --user enable "$unit.timer"
+  # restart, not start: a timer that is already active picks up the new schedule
+  systemctl --user restart "$unit.timer"
 done
 systemctl --user list-timers --no-pager | grep brain-sync || true

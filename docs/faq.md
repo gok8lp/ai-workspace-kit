@@ -43,6 +43,9 @@ Your workspace already had an `AGENTS.md` that is not managed by the kit. Your f
 **brain-sync check says "no check system"**
 The timer is not installed on this device: `bash <vault>/.agents/skills/brain-sync/scripts/install-timer.sh <vault>`.
 
+**brain-sync says a timer is dead (no next run)**
+The timer is on but will never fire again. Installs from before the clock-based units used `OnBootSec` + `OnUnitActiveSec`, which never start when you log in late. Run `install-timer.sh <vault>` (add `--with-sync` if you use it) again: it writes the new units and restarts the timers.
+
 **brain-sync says "remote not reachable"**
 `git -C <vault> fetch` shows the real error. Timers run without a terminal, so SSH keys with a passphrase need an agent, or use an HTTPS token stored by a git credential helper.
 

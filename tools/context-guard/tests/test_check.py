@@ -157,10 +157,22 @@ class BeyinOpeningTest(VaultCase):
             self.assertEqual(res['opening_view']['source'], 'estimated')
             self.assertIn('estimated', check.render(res))
 
+    def test_new_vault_says_why_it_shows_an_estimate(self):
+        # What upstream doctor prints on a brand-new vault (no runtime store before the first session).
+        res = self.run_check({'status': 'ok', 'companion_opening': {'status': 'unavailable', 'error': 'ValueError'}})
+        self.assertEqual(res['opening_view']['source'], 'estimated')
+        self.assertIn('note: beyin doctor gave no opening measurement (new vault?); showing estimate',
+                      check.render(res))
+        res = self.run_check('not json')
+        self.assertIn('note: beyin doctor gave no readable JSON; showing estimate', check.render(res))
+        res = self.run_check(self.doctor)
+        self.assertNotIn('note:', check.render(res))
+
     def test_no_beyin_means_estimate(self):
         res = check.run(self.cfg, self.vault)
         self.assertEqual(res['opening_view']['source'], 'estimated')
         self.assertIsNone(res['opening_view']['client_units'])
+        self.assertNotIn('note:', check.render(res))  # no beyin.py: nothing to explain
 
     def test_use_doctor_false_skips_beyin(self):
         fake_beyin(self.vault, self.calls, doctor=self.doctor)

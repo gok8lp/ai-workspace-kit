@@ -37,6 +37,15 @@ esac
 
 say() { printf '%s\n' "$*"; }
 
+# "removed: X", or "would remove: X" in a dry run.
+removed() {
+  if [ "$dry_run" -eq 1 ]; then say "would remove: $*"; else say "removed: $*"; fi
+}
+
+restored() {
+  if [ "$dry_run" -eq 1 ]; then say "would restore from backup: $*"; else say "restored from backup: $*"; fi
+}
+
 act() {
   if [ "$dry_run" -eq 1 ]; then
     printf '[dry-run] %s\n' "$*"
@@ -93,9 +102,9 @@ remove_bin_links() {
       act rm -f "$link"
       if original=$(original_backup "$link"); then
         act cp -a "$original" "$link"
-        say "restored from backup: $link"
+        restored "$link"
       else
-        say "removed: $link"
+        removed "$link"
       fi
     fi
   done
@@ -107,15 +116,35 @@ remove_hooks() {
     say "vault unknown (no install record): hooks not changed"
     return 0
   fi
-  local pair example target args
-  for pair in "claude-settings.example.json:$CLAUDE_DIR/settings.json" "codex-hooks.example.json:$HOME/.codex/hooks.json"; do
-    example="$KIT/settings/${pair%%:*}"
-    target="${pair#*:}"
+  local example target args
+  for target in "$CLAUDE_DIR/settings.json" "$HOME/.codex/hooks.json"; do
+    example=$(hook_example_for "$target")
     [ -f "$target" ] || continue
     args=(--example "$example" --target "$target" --vault "$vault" --backup-dir "$BACKUP/settings" --remove)
     [ "$dry_run" -eq 1 ] && args+=(--dry-run)
     python3 "$KIT/scripts/merge_hooks.py" "${args[@]}"
   done
+}
+
+strip_pointer_block() {
+  python3 - "$1" <<'PY'
+import re
+import sys
+
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+text = re.sub(r"\n?<!-- ai-workspace-kit:start -->.*?<!-- ai-workspace-kit:end -->\n?", "\n", text, flags=re.S)
+open(path, "w", encoding="utf-8").write(text.strip("\n") + ("\n" if text.strip() else ""))
+PY
+}
+
+# The kit's hook example for a settings file, if it is one the kit merges hooks into.
+hook_example_for() {
+  case "$1" in
+    "$CLAUDE_DIR/settings.json") printf '%s' "$KIT/settings/claude-settings.example.json" ;;
+    "$HOME/.codex/hooks.json") printf '%s' "$KIT/settings/codex-hooks.example.json" ;;
+    *) return 1 ;;
+  esac
 }
 
 remove_pointer_blocks() {
@@ -130,15 +159,7 @@ remove_pointer_blocks() {
       say "[dry-run] remove pointer block from $file"
       continue
     fi
-    python3 - "$file" <<'PY'
-import re
-import sys
-
-path = sys.argv[1]
-text = open(path, encoding="utf-8").read()
-text = re.sub(r"\n?<!-- ai-workspace-kit:start -->.*?<!-- ai-workspace-kit:end -->\n?", "\n", text, flags=re.S)
-open(path, "w", encoding="utf-8").write(text.strip("\n") + ("\n" if text.strip() else ""))
-PY
+    strip_pointer_block "$file"
     say "removed pointer block: $file"
   done
 }
@@ -175,21 +196,21 @@ remove_context_guard() {
     act rm -f "$link"
     if original=$(original_backup "$link"); then
       act cp -a "$original" "$link"
-      say "restored from backup: $link"
+      restored "$link"
     else
-      say "removed: $link"
+      removed "$link"
     fi
   fi
   if [ -d "$CG_HOME" ]; then
     act rm -rf "$CG_HOME"
-    say "removed: $CG_HOME"
+    removed "$CG_HOME"
   fi
   sha=$(read_state CG_CONFIG_SHA || true)
   if [ -f "$CG_CONFIG" ]; then
     if [ -n "$sha" ] && [ "$(sha256 "$CG_CONFIG")" = "$sha" ]; then
       act rm -f "$CG_CONFIG"
       act rmdir "$(dirname "$CG_CONFIG")" 2>/dev/null || true
-      say "removed: $CG_CONFIG"
+      removed "$CG_CONFIG"
     else
       say "kept: $CG_CONFIG (yours or changed since install)"
     fi
@@ -200,11 +221,25 @@ remove_context_guard() {
 # Files install.sh created that are empty again now ("{}" JSON or blank text) are deleted.
 remove_created_files() {
   say "== files the installer created"
-  local file="$STATE_DIR/install.env" path
+  local file="$STATE_DIR/install.env" path probe example scratch=""
   [ -f "$file" ] || return 0
   while IFS= read -r path; do
     [ -n "$path" ] && [ -f "$path" ] || continue
-    if python3 - "$path" <<'PY'
+    probe=$path
+    if [ "$dry_run" -eq 1 ]; then
+      # Nothing was taken out yet: judge a copy with the kit's block and hooks taken out.
+      [ -n "$scratch" ] || scratch=$(mktemp -d)
+      probe="$scratch/$(basename "$path")"
+      cp "$path" "$probe"
+      if grep -qF "<!-- ai-workspace-kit:start -->" "$probe"; then
+        strip_pointer_block "$probe"
+      fi
+      if [ -n "$vault" ] && example=$(hook_example_for "$path"); then
+        python3 "$KIT/scripts/merge_hooks.py" --example "$example" --target "$probe" --vault "$vault" \
+          --remove >/dev/null || true
+      fi
+    fi
+    if python3 - "$probe" <<'PY'
 import json
 import sys
 
@@ -219,11 +254,12 @@ PY
     then
       backup "$path"
       act rm -f "$path"
-      say "removed (created by install.sh, now empty): $path"
+      removed "$path (created by install.sh, empty without the kit's part)"
     else
-      say "kept (has your content): $path"
+      say "kept (has your content beyond the kit's part): $path"
     fi
   done < <(sed -n 's/^CREATED=//p' "$file")
+  if [ -n "$scratch" ]; then rm -rf "$scratch"; fi
 }
 
 remove_config() {
@@ -252,5 +288,6 @@ elif [ -d "$BACKUP" ]; then
   say "backups: $BACKUP"
 fi
 if [ -n "$vault" ]; then
-  say "kept: vault $vault (notes, skills, reports). Skill links in agent folders point into it; remove them with: find ~/.claude/skills ~/.codex/skills ~/.gemini/config/skills -maxdepth 1 -lname '$vault/*' -delete"
+  say "kept: vault $vault (notes, skills, reports). Skill links in agent folders point into it; remove them with:"
+  say "  find '$CLAUDE_DIR/skills' ~/.codex/skills ~/.gemini/config/skills -maxdepth 1 -lname '$vault/*' -delete"
 fi

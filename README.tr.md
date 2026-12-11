@@ -19,31 +19,51 @@ Terminalde AI kod asistanı (Claude Code, Codex, Gemini CLI) kullananlar için h
    git clone https://github.com/gok8lp/ai-workspace-kit
    cd ai-workspace-kit
    ```
-2. Hiçbir şeyi değiştirmeden dene:
+2. Hiçbir şeyi değiştirmeden dene (3. adımda kullanacağın seçeneklerin aynısını ver ki önizleme kurulumla aynı olsun):
    ```bash
-   ./install.sh --dry-run
+   ./install.sh --lang tr --dry-run                          # ya da: ./install.sh --lang tr --dry-run --vault ~/Notlar/beyin
    ```
-3. Kur. Beyin ("vault") varsayılan olarak `~/ai-workspace/brain` altına kurulur; `--vault` yalnız bunu değiştirir:
+   Deneme çalıştırması hiçbir şey yazmaz, ama en son beyin sürümünü sormak için yine `api.github.com` adresine bağlanır (ağa hiç çıkmasın istersen `--no-brain` ekle).
+3. Kur:
    ```bash
-   ./install.sh --vault ~/ai-workspace/brain --lang tr
+   ./install.sh --lang tr                          # vault: ~/ai-workspace/brain
+   ./install.sh --lang tr --vault ~/Notlar/beyin   # ya da vault'un yerini sen seç
    ```
+   `--vault KLASÖR` yalnız beynin ("vault": notların, beynin betikleri ve kit'in skill'leri) klasörünü seçer. Verilmezse vault `~/ai-workspace/brain` olur. Var olan bir vault'u gösterirsen kit ona eklenir; notların korunur.
+
+**Kurulum nereye yazar** (dokunduğu tüm yerler):
+
+| | Nerede | Ne |
+|---|---|---|
+| a | vault (`--vault`, varsayılan `~/ai-workspace/brain`) | upstream beyin (`beyin.py`, companion notları, `<vault>/.claude/` ve `<vault>/.codex/` içindeki hook'ları), `knowledge/`, `reports/`, `.agents/skills/` içinde kit skill'leri |
+| b | çalışma klasörü (`~/ai-workspace/`, `--workspace` ile değişir) | `AGENTS.md`, `ONBOARDING.md`, `CLAUDE.md`, `templates/report.md`. Kendin değiştirdiğin dosya korunur; kit sürümü yanına `*.kit-new` olarak yazılır |
+| c | AI istemcinin ayarları, yalnız ayar klasörü zaten olan istemciler için | Claude Code: `settings.json` içine hook kayıtları, `CLAUDE.md` içine kısa işaretçi bloğu, kullanıcı kapsamında iki MCP sunucusu (`context7`, `team-board`), `skills/` içine skill bağlantıları. Codex: `~/.codex/hooks.json`, `~/.codex/AGENTS.md` içine işaretçi bloğu, skill bağlantıları. Gemini/agy: `~/.gemini/GEMINI.md` içine işaretçi bloğu, skill bağlantıları |
+| d | `~/.local/bin` | `brain-search`, `skill-sync`, `ai-limits`, `brain-maintenance`, `context-guard` komutları (bağlantı), ayrıca `~/.config/ai-workspace-kit/config.env` ve `~/.local/share/context-guard/` |
+| e | durum ve ayar | `~/.local/state/ai-workspace-kit/` (yedekler ve kurulum kaydı), `~/.config/ai-workspace-kit/` (`config.env`, isteğe bağlı `models.json`), `~/.config/context-guard/` (bütçeler) |
+
+Upstream beyin vault'a kendi istemci klasörlerini (`.kiro/`, `.omp/`, `.opencode/`, `.pi/`) ve bir masaüstü dosyası da ekler. **Klonlanan kit klasörünü yerinde bırak:** komutlar ve MCP kayıtları ona işaret eder; taşıman gerekirse önce `./uninstall.sh`, sonra taşı, sonra yeniden kur. `ai-limits` (`codexbar` üzerinden) `codex`'i başlatıp `~/.codex`'i oluşturabilir.
+
+Değişen her dosyanın önce yedeği alınır (`~/.local/state/ai-workspace-kit/backup-<tarih>/`), kendi kayıtların korunur, `./uninstall.sh` yalnız kit'in eklediklerini kaldırır. Kit bir istemcinin ayar klasörünü hiç oluşturmaz: `codex` ya da `gemini`/`agy` kurulu ama `~/.codex` ya da `~/.gemini` henüz yoksa kurulum neyi atladığını yazar; o istemciyi bir kez başlat ve `./install.sh`'i tekrar çalıştır.
 
 3. adımı çalıştırmadan önce bilmen gerekenler:
-- **PATH:** beş yeni komut `~/.local/bin` altına bağlanır. Bu klasör `PATH`'inde olmalı. `echo $PATH` çıktısında yoksa şu satırı `~/.bashrc` (ya da `~/.zshrc`) dosyasına ekle ve yeni bir terminal aç: `export PATH="$HOME/.local/bin:$PATH"`. Eksikse kurulum seni uyarır.
-- **Claude ayarlarını düzenler.** Claude Code için `settings.json` içine hook kayıtları ekler, `CLAUDE.md` dosyasına kısa bir işaretçi bloğu yazar ve iki MCP sunucusunu (`context7`, `team-board`) kullanıcı kapsamında kaydeder. Codex ve Gemini'ye de aynı türden işaretçi bloğu yazılır. Her dosyanın önce yedeği alınır (`~/.local/state/ai-workspace-kit/backup-<tarih>/`), kendi kayıtların korunur, `./uninstall.sh` yalnız kit'in eklediklerini kaldırır. Claude ayarların başka bir yerdeyse önce `CLAUDE_CONFIG_DIR` değişkenini ayarla; kurulum `~/.claude` yerine o klasörü kullanır.
+- **PATH:** komutlar `~/.local/bin` altına bağlanır. Bu klasör `PATH`'inde olmalı. `echo $PATH` çıktısında yoksa şu satırı `~/.bashrc` (ya da `~/.zshrc`) dosyasına ekle ve yeni bir terminal aç: `export PATH="$HOME/.local/bin:$PATH"`. Eksikse kurulum seni uyarır.
+- **Claude ayar klasörü:** Claude ayarların başka bir yerdeyse kurulum `~/.claude` yerine `$CLAUDE_CONFIG_DIR` klasörünü kullanır. Kurmadan önce `echo $CLAUDE_CONFIG_DIR` ile bak.
+- **Kurulum çıktısında "action needed: the brain added hook files":** (upstream kurulum buna `trust_review_required` der; tam JSON sonucu `~/.local/state/ai-workspace-kit/brain-install-result.json` dosyasında durur) upstream beyin vault'a hook dosyaları ekledi ya da değiştirdi; istemcin bunları çalıştırmadan önce bir kez onaylamalı. Claude Code: vault'ta `claude` başlat, klasör güven sorusunu kabul et. Codex: vault'ta `codex` başlat, hook'ları onayla (`/hooks`, "Trust all and continue"). Gemini/Antigravity: vault klasörüne güven. Sonra yeni oturum aç. Bu bir hata değildir.
 
 Sonra AI istemcini vault klasöründe aç.
 
 ## İlk çalıştırma: çalıştığını kontrol et
 
-Bu dört kontrolü yeni bir terminalde çalıştır. Her biri ne görmen gerektiğini söyler.
+Bu kontrolleri yeni bir terminalde çalıştır. Her biri ne görmen gerektiğini söyler. İlk üçü her istemci için geçerlidir; MCP satırları istemci başına birer tanedir: hangi istemcin varsa onun satırını kullan.
 
 | Komut | Görmen gereken | Değilse |
 |---|---|---|
-| `skill-sync --check` | son satır `total missing: 0, broken: 0, indirect: 0` | bir kez `skill-sync` çalıştır, sonra tekrar kontrol et |
+| `skill-sync --check` | son satır `total missing: 0, broken: 0, indirect: 0`. `skipped: <klasör> (client not set up)` satırı yalnız o istemcinin henüz ayar klasörü olmadığını söyler | bir kez `skill-sync` çalıştır, sonra tekrar kontrol et |
 | `context-guard check` | son satır `result: OK (exit 0)` | `WARN` ya da `OVER` oturum başı notlarının uzun olduğunu gösterir: `context-guard fix --dry-run` çalıştır |
-| `brain-search "<bir notta yazdığın herhangi bir kelime>"` | eşleşen notlar. Yeni, boş bir vault'ta düz metin aramasına (fallback) düşüldüğünü söyleyen bir not görürsün; bu normaldir | komut bulunamadı: `PATH`'i düzelt (yukarıda) |
-| `claude mcp list` | listede `context7` ve `team-board` | listede yoksa `uv` eksiktir; kur ve `./install.sh`'ı tekrar çalıştır |
+| `brain-search "<bir notta yazdığın herhangi bir kelime>"` | eşleşen notlar (önce arama dizinini eşitler, yeni notlar da bulunur). Kurallar bulunmadı mı? `Kurallar` dene. Yeni, boş bir vault'ta düz metin aramasına (fallback) düşüldüğünü söyleyen bir not görürsün; bu normaldir | komut bulunamadı: `PATH`'i düzelt (yukarıda) |
+| Claude Code: `claude mcp list` | listede `context7` ve `team-board` (kurulum ekler) | listede yoksa `uv` eksiktir; kur ve `./install.sh`'ı tekrar çalıştır |
+| Codex: `codex mcp list` | `settings/codex-config.example.toml` içindekileri `~/.codex/config.toml` dosyasına kopyaladıktan sonra `context7` ve `team-board` (kurulum bu dosyayı düzenlemez) | listede yoksa kayıtları kopyala, `__KIT__` ve `__VAULT__` yerine kendi yollarını yaz |
+| Gemini CLI: `gemini mcp list` (ya da `gemini` içinde `/mcp`); Antigravity: `agy mcp list` | `settings/gemini-mcp.example.json` içindekileri ekledikten sonra `context7` ve `team-board` (Gemini CLI: `~/.gemini/settings.json`; Antigravity: `~/.gemini/config/mcp_config.json`) | listede yoksa `mcpServers` bloğunu ekle, `__KIT__` ve `__VAULT__` yerine kendi yollarını yaz |
 
 **team-board "Not checked" mı diyor?** İlk başta bu beklenir. Claude Code MCP sunucularını yalnız güvendiğin klasörlerde kontrol eder. Vault klasöründe bir kez `claude` aç (`cd ~/ai-workspace/brain && claude`), güven sorusunu kabul et, sonra `claude mcp list` komutunu tekrar çalıştır.
 
@@ -166,7 +186,18 @@ Her alt ajan çağrısından önce `ai-limits --pick simple|medium|heavy|image|t
 
 ## Ekip panosu MCP
 
-`mcp/team-board` küçük bir yerel MCP sunucusudur (stdio, Python, `uv`). Araçlar: `send`, `inbox`, `reply`, `topics`, `brain_search`, `read_note`. Mesajlar `~/.local/share/team-board/team.db` dosyasında 90 gün tutulur. `read_note` vault dışına çıkamaz; `.claude`, `_archive`, `receipts` ve özel notları vermez. Kurulum ayrıca kütüphane belgeleri için [context7](https://context7.com)'yi kaydeder.
+`mcp/team-board` küçük bir yerel MCP sunucusudur (stdio, Python, `uv`). Araçlar ve argüman adları:
+
+| Araç | Argümanlar |
+|---|---|
+| `send` | `to` (ajan adı ya da `all`), `topic`, `text`, `sender` (isteğe bağlı; varsayılan: bu istemcinin adı) |
+| `inbox` | `who` (isteğe bağlı; varsayılan: bu istemci), `unread_only` (varsayılan true), `limit` (varsayılan 20) |
+| `reply` | `message_id`, `text`, `sender` (isteğe bağlı) |
+| `topics` | yok |
+| `brain_search` | `query`, `limit` (varsayılan 5) |
+| `read_note` | `path` (vault içinde) |
+
+Örnek: `send(to="codex", topic="inceleme", text="~/proj içindeki farkı incele")`. Mesajlar `~/.local/share/team-board/team.db` dosyasında 90 gün tutulur. `read_note` vault dışına çıkamaz; `.claude`, `_archive`, `receipts` ve özel notları vermez. Kurulum ayrıca kütüphane belgeleri için [context7](https://context7.com)'yi kaydeder.
 
 Ayrıntı: [docs/mcp.md](docs/mcp.md).
 

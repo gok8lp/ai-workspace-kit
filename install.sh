@@ -43,6 +43,7 @@ mcp_added=()
 new_files=()  # files this run may create; record_install keeps the ones that exist afterwards
 cg_config_sha=""
 cg_timer=""
+warned_clients=""  # clients already reported as "installed but no config folder"
 
 # ---------- small helpers ----------
 
@@ -107,6 +108,41 @@ write_if_changed() {
   mkdir -p "$(dirname "$target")"
   printf '%s\n' "$content" >"$target"
   say "wrote: $target"
+}
+
+# How far an AI client is set up: "config" (its config folder exists), "binary-only" (one of the
+# commands is in PATH but the folder is not there yet) or "absent".
+client_state() {
+  local dir=$1 cmd
+  shift
+  if [ -d "$dir" ]; then
+    echo config
+    return 0
+  fi
+  for cmd in "$@"; do
+    if command -v "$cmd" >/dev/null 2>&1; then
+      echo binary-only
+      return 0
+    fi
+  done
+  echo absent
+}
+
+# Say what was skipped for a client without a config folder, and why. The kit never creates
+# another client's config folder: the client makes it on its first start.
+client_skipped() {
+  local name=$1 dir=$2 state=$3 what=$4
+  if [ "$state" = binary-only ]; then
+    case " $warned_clients " in
+      *" $name "*) say "$name: $what skipped too (no $dir yet)" ;;
+      *)
+        warned_clients="$warned_clients $name"
+        warn "$name is installed but $dir does not exist yet: $what skipped, nothing created (start $name once, then run install.sh again)"
+        ;;
+    esac
+  else
+    say "$name not installed (no command in PATH, no $dir): $what skipped"
+  fi
 }
 
 render_template() {
@@ -233,25 +269,72 @@ download_and_install_brain() {
   say "sha256 ok: $actual"
   unzip -q "$work/download/brain.zip" -d "$work/release"
   mkdir -p "$vault"
-  if (cd "$work/release" && python3 scripts/install_v3.py --vault "$vault"); then
-    say "brain installed into $vault"
+  # The upstream installer prints its result as JSON; keep it and say the parts that matter.
+  local result="$STATE_DIR/brain-install-result.json"
+  mkdir -p "$STATE_DIR"
+  if (cd "$work/release" && python3 scripts/install_v3.py --vault "$vault") >"$result"; then
+    say "brain installed into $vault (full upstream result: $result)"
+    summarize_brain_result "$result"
   else
+    cat "$result"
     warn "upstream install_v3.py failed; see its output above"
   fi
   rm -rf "$work"
 }
 
+# Turn the upstream installer's JSON result into plain sentences (hook trust review above all).
+summarize_brain_result() {
+  python3 - "$1" "$vault" <<'PY'
+import json
+import sys
+
+path, vault = sys.argv[1], sys.argv[2]
+try:
+    result = json.load(open(path, encoding="utf-8"))
+except (OSError, ValueError):
+    print(open(path, encoding="utf-8", errors="replace").read())
+    sys.exit(0)
+if not isinstance(result, dict):
+    sys.exit(0)
+if result.get("files") is not None:
+    print(f"brain files: {result['files']}")
+if result.get("trust_review_required"):
+    # Which client reads which hook file (upstream docs/v3/UPDATE.md).
+    steps = {
+        ".claude/settings.local.json": "Claude Code: start a new session in the vault and accept the hooks",
+        ".codex/hooks.json": "Codex: run /hooks in the vault and trust them",
+        ".agents/hooks.json": "Antigravity: trust the vault folder",
+        ".kiro/hooks/beyin-v3.json": "Kiro: approve them in the Agent Hooks panel",
+    }
+    files = result.get("trust_review_files") or list(steps)
+    todo = "; ".join(steps.get(f, f"check {f}") for f in files)
+    print(f"action needed: the brain added hook files to {vault}; before they run, each AI client asks "
+          f"you to review them once ({todo}).")
+PY
+}
+
 install_vault_skeleton() {
   step "vault skeleton (knowledge/, reports/)"
-  act mkdir -p "$vault/knowledge" "$vault/reports" "$vault/.agents/skills"
-  local file
+  local dir file target
+  for dir in "$vault/knowledge" "$vault/reports" "$vault/.agents/skills"; do
+    if [ -d "$dir" ]; then
+      continue
+    elif [ "$dry_run" -eq 1 ]; then
+      say "[dry-run] would create: $dir/"
+    else
+      mkdir -p "$dir"
+      say "created: $dir/"
+    fi
+  done
   for file in "$KIT"/templates/knowledge/*.md; do
-    local target
     target="$vault/knowledge/$(basename "$file")"
     if [ -e "$target" ]; then
       say "kept: $target"
+    elif [ "$dry_run" -eq 1 ]; then
+      say "[dry-run] would create: $target"
     else
-      act cp "$file" "$target"
+      cp "$file" "$target"
+      say "created: $target"
     fi
   done
 }
@@ -311,10 +394,18 @@ install_third_party_skills() {
     say "skipped (--no-skills)"
     return 0
   fi
-  local args=(--vault "$vault")
+  local args=(--vault "$vault") log status=0 failed
   [ "$dry_run" -eq 1 ] && args+=(--dry-run)
-  AI_KIT_BACKUP_DIR="$BACKUP" bash "$KIT/scripts/third-party-skills.sh" "${args[@]}" ||
-    warn "some third-party skills failed; run scripts/third-party-skills.sh --vault $vault again later"
+  log=$(mktemp)
+  AI_KIT_BACKUP_DIR="$BACKUP" bash "$KIT/scripts/third-party-skills.sh" "${args[@]}" | tee "$log" || status=$?
+  # The script's last line: "third-party skills: installed N, skipped N, failed N".
+  failed=$(sed -n 's/^third-party skills: .*, failed \([0-9][0-9]*\)$/\1/p' "$log" | tail -n 1)
+  rm -f "$log"
+  if [ -n "$failed" ] && [ "$failed" -gt 0 ]; then
+    warn "$failed third-party skill(s) failed (see FAILED lines above); run scripts/third-party-skills.sh --vault $vault again later"
+  elif [ "$status" -ne 0 ]; then
+    warn "third-party skills step stopped early (exit $status); run scripts/third-party-skills.sh --vault $vault again later"
+  fi
 }
 
 write_config() {
@@ -470,10 +561,12 @@ install_hooks() {
   else
     say "Claude Code not found: skipped"
   fi
-  if [ -d "$HOME/.codex" ]; then
+  local codex
+  codex=$(client_state "$HOME/.codex" codex)
+  if [ "$codex" = config ]; then
     merge_hooks "$KIT/settings/codex-hooks.example.json" "$HOME/.codex/hooks.json"
   else
-    say "Codex not found: skipped"
+    client_skipped Codex "$HOME/.codex" "$codex" "hooks.json"
   fi
   say "note: the brain bridge hooks are added by the upstream brain installer to <vault>/.claude/settings.local.json and <vault>/.codex/hooks.json, not by this kit"
 }
@@ -508,21 +601,41 @@ install_pointers() {
     act mkdir -p "$CLAUDE_DIR"
     add_pointer_block "$CLAUDE_DIR/CLAUDE.md"
   fi
-  if [ -d "$HOME/.codex" ]; then
+  local codex gemini
+  codex=$(client_state "$HOME/.codex" codex)
+  if [ "$codex" = config ]; then
     add_pointer_block "$HOME/.codex/AGENTS.md"
+  else
+    client_skipped Codex "$HOME/.codex" "$codex" "AGENTS.md pointer"
   fi
-  if [ -d "$HOME/.gemini" ]; then
+  gemini=$(client_state "$HOME/.gemini" gemini agy)
+  if [ "$gemini" = config ]; then
     add_pointer_block "$HOME/.gemini/GEMINI.md"
+  else
+    client_skipped "Gemini/agy" "$HOME/.gemini" "$gemini" "GEMINI.md pointer"
   fi
 }
 
 sync_skill_links() {
   step "skill links for each agent"
   if [ "$dry_run" -eq 1 ]; then
-    AI_KIT_VAULT="$vault" bash "$KIT/skills/skill-manager/scripts/skill-sync" --check || true
-  else
-    AI_KIT_VAULT="$vault" bash "$vault/.agents/skills/skill-manager/scripts/skill-sync"
+    if [ -d "$vault/.agents/skills" ]; then
+      say "[dry-run] links skill-sync would make:"
+      AI_KIT_VAULT="$vault" bash "$KIT/skills/skill-manager/scripts/skill-sync" --check || true
+    else
+      say "skill links: will be created after the vault is installed"
+    fi
+    return 0
   fi
+  local sync="$vault/.agents/skills/skill-manager/scripts/skill-sync" result
+  AI_KIT_VAULT="$vault" bash "$sync"
+  # The result after linking (should be all zeros).
+  result=$(AI_KIT_VAULT="$vault" bash "$sync" --check | tail -n 1)
+  say "after linking: $result"
+  case "$result" in
+    "total missing: 0, broken: 0, indirect: 0") ;;
+    *) warn "skill links still incomplete ($result); run skill-sync --check" ;;
+  esac
 }
 
 claude_json() {

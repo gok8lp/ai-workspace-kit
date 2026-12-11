@@ -64,7 +64,18 @@ installed=0
 skipped=0
 failed=0
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+
+# Removing the temp clones can fail for a moment (for example "Directory not empty" on tmpfs while
+# git still holds files). That never makes the install fail: retry once, then only warn.
+cleanup_work() {
+  [ -n "$work" ] && [ -d "$work" ] || return 0
+  rm -rf "$work" 2>/dev/null && return 0
+  sleep 1
+  rm -rf "$work" 2>/dev/null && return 0
+  echo "warning: could not remove the temp folder $work (delete it by hand; the skills are not affected)" >&2
+  return 0
+}
+trap cleanup_work EXIT
 
 while read -r repo commit skill fixed_path; do
   dest="$target/$skill"
@@ -120,6 +131,10 @@ while read -r repo commit skill fixed_path; do
 done < <(list_skills)
 
 echo "third-party skills: installed $installed, skipped $skipped, failed $failed"
+cleanup_work
+trap - EXIT
+# The exit code comes only from the failed count (install.sh reads the count from the line above).
 if [ "$failed" -gt 0 ]; then
   exit 1
 fi
+exit 0

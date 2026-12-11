@@ -70,7 +70,7 @@ run_unit_tests() {
   for folder in skills/*/scripts scripts tools/*/tests; do
     ls "$folder"/test_*.py >/dev/null 2>&1 || continue
     if python3 -m unittest discover -s "$folder" -p 'test_*.py' >/tmp/ai-kit-verify.$$ 2>&1; then
-      pass "unit tests: $folder ($(grep -Eo 'Ran [0-9]+ tests' /tmp/ai-kit-verify.$$))"
+      pass "unit tests: $folder ($(grep -Eo 'Ran [0-9]+ tests?' /tmp/ai-kit-verify.$$))"
     else
       tail -n 20 /tmp/ai-kit-verify.$$
       fail "unit tests: $folder"

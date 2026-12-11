@@ -45,26 +45,33 @@ def simulate(sizes, limit):
 
 
 def beyin_opening(cfg, vault, timeout=None):
-    """`companion_opening` from `beyin.py doctor --json` (avenoxbeyin), or None.
+    """(`companion_opening` from `beyin.py doctor --json` (avenoxbeyin), why-not text).
 
-    None when the vault has no beyin.py, [beyin] use_doctor is false, or doctor fails, times out
-    or does not report the opening. The caller then falls back to the estimate.
+    The opening is None when the vault has no beyin.py, [beyin] use_doctor is false, or doctor
+    fails, times out or does not report the opening; the caller then falls back to the estimate.
+    The text says why doctor was not used (None when there is no beyin.py or it is switched off).
     """
     opts = cfg.get('beyin') or {}
     script = vault / 'beyin.py'
     if not opts.get('use_doctor', True) or not script.is_file():
-        return None
+        return None, None
     limit = float(opts.get('doctor_timeout', 20))
     try:
         proc = subprocess.run([sys.executable, str(script), '--vault', str(vault), 'doctor', '--json'],
                               capture_output=True, text=True, timeout=min(limit, timeout) if timeout else limit)
         data = json.loads(proc.stdout)
+    except subprocess.TimeoutExpired:
+        return None, 'beyin doctor timed out; showing estimate'
     except (OSError, ValueError, subprocess.SubprocessError):
-        return None
+        return None, 'beyin doctor gave no readable JSON; showing estimate'
     opening = data.get('companion_opening') if isinstance(data, dict) else None
+    if isinstance(opening, dict) and opening.get('status') == 'context_off':
+        return None, 'beyin context is off (doctor: context_off); showing estimate'
     if not isinstance(opening, dict) or not isinstance(opening.get('files'), dict) or not opening['files']:
-        return None
-    return opening
+        # A brand-new vault has no runtime store until the first session, so upstream doctor
+        # reports companion_opening {"status": "unavailable", "error": "ValueError"}.
+        return None, 'beyin doctor gave no opening measurement (new vault?); showing estimate'
+    return opening, None
 
 
 def _key_by_file(cfg):
@@ -149,8 +156,9 @@ def run(cfg, vault, project=None, doctor_timeout=None):
         files.append(dict(_row(cfg, key, chars, budget), file=path.name))
         sizes.append((key, chars))
     opening = _row(cfg, 'opening total', sum(c for _, c in sizes), limits['opening_total'])
-    beyin = beyin_opening(cfg, vault, doctor_timeout)
+    beyin, why_estimate = beyin_opening(cfg, vault, doctor_timeout)
     view = view_from_beyin(cfg, beyin) if beyin else view_from_estimate(simulate(sizes, limits['hook_hard_limit']))
+    view['why_estimate'] = why_estimate
     shown = {r['name']: r['visible'] for r in view['files']}
     for f in files:
         f['visible'] = shown.get(f['name'])
@@ -206,6 +214,8 @@ def render(res, max_dups=8):
     else:
         head = (f'opening (estimated: {view["budget"]}-char cut in order '
                 + ' > '.join(r['name'] for r in view['files']) + '; VISIBLE is a guess)')
+    if view.get('why_estimate'):
+        out.append(f'note: {view["why_estimate"]}')
     if not hidden:
         out.append(f'{head}: everything is shown whole.')
     else:

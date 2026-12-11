@@ -19,31 +19,51 @@ A ready-made working setup for people who use AI coding assistants in the termin
    git clone https://github.com/gok8lp/ai-workspace-kit
    cd ai-workspace-kit
    ```
-2. Try it without changing anything:
+2. Try it without changing anything (give the same options you will use in step 3, so the preview matches):
    ```bash
-   ./install.sh --dry-run
+   ./install.sh --dry-run                        # or: ./install.sh --dry-run --vault ~/Notes/brain
    ```
-3. Install. The brain (the "vault") goes to `~/ai-workspace/brain` by default; `--vault` only changes that:
+   The dry run writes nothing, but it still asks `api.github.com` for the latest brain release (add `--no-brain` to stay offline).
+3. Install:
    ```bash
-   ./install.sh --vault ~/ai-workspace/brain
+   ./install.sh                              # vault at ~/ai-workspace/brain
+   ./install.sh --vault ~/Notes/brain        # or pick where the vault goes
    ```
+   `--vault DIR` only chooses the folder for the brain (the "vault": your notes, plus the brain's scripts and the kit's skills). Without it the vault is `~/ai-workspace/brain`. Point it at an existing vault to add the kit to it; your notes are kept.
+
+**What the installer writes** (all places it touches):
+
+| | Where | What |
+|---|---|---|
+| a | the vault (`--vault`, default `~/ai-workspace/brain`) | the upstream brain (`beyin.py`, companion notes, its hooks in `<vault>/.claude/` and `<vault>/.codex/`), `knowledge/`, `reports/`, kit skills in `.agents/skills/` |
+| b | the workspace (`~/ai-workspace/`, change with `--workspace`) | `AGENTS.md`, `ONBOARDING.md`, `CLAUDE.md`, `templates/report.md`. A file you changed yourself is kept; the kit version goes next to it as `*.kit-new` |
+| c | your AI client config, only for clients whose config folder already exists | Claude Code: hook entries merged into `settings.json`, a short pointer block in `CLAUDE.md`, two MCP servers (`context7`, `team-board`) at user scope, skill links in `skills/`. Codex: `~/.codex/hooks.json`, pointer block in `~/.codex/AGENTS.md`, skill links. Gemini/agy: pointer block in `~/.gemini/GEMINI.md`, skill links |
+| d | `~/.local/bin` | the commands `brain-search`, `skill-sync`, `ai-limits`, `brain-maintenance`, `context-guard` (links), plus `~/.config/ai-workspace-kit/config.env` and `~/.local/share/context-guard/` |
+| e | state and config | `~/.local/state/ai-workspace-kit/` (backups and the install record), `~/.config/ai-workspace-kit/` (`config.env`, optional `models.json`), `~/.config/context-guard/` (budgets) |
+
+The upstream brain also adds its own client folders to the vault (`.kiro/`, `.omp/`, `.opencode/`, `.pi/`) and a desktop file. **Keep the cloned kit folder where it is:** the commands and MCP entries point into it; if you must move it, run `./uninstall.sh` first, move, then install again. `ai-limits` (through `codexbar`) may start `codex` and so create `~/.codex`.
+
+Every changed file is backed up first (to `~/.local/state/ai-workspace-kit/backup-<date>/`), your own entries are kept, and `./uninstall.sh` removes only what the kit added. The kit never creates a client's config folder: if `codex` or `gemini`/`agy` is installed but `~/.codex` or `~/.gemini` does not exist yet, the installer says what it skipped; start that client once and run `./install.sh` again.
 
 Good to know before you run step 3:
-- **PATH:** the five new commands are linked into `~/.local/bin`. That folder must be on your `PATH`. If `echo $PATH` does not show it, add this line to `~/.bashrc` (or `~/.zshrc`) and open a new terminal: `export PATH="$HOME/.local/bin:$PATH"`. The installer warns you when it is missing.
-- **It edits your Claude config.** With Claude Code it merges hook entries into `settings.json`, adds a short pointer block to `CLAUDE.md`, and registers two MCP servers (`context7`, `team-board`) at user scope. Codex and Gemini get the same kind of pointer block. Every file is backed up first (to `~/.local/state/ai-workspace-kit/backup-<date>/`), your own entries are kept, and `./uninstall.sh` removes only what the kit added. If you keep your Claude config somewhere else, set `CLAUDE_CONFIG_DIR` first; the installer uses that folder instead of `~/.claude`.
+- **PATH:** the commands are linked into `~/.local/bin`. That folder must be on your `PATH`. If `echo $PATH` does not show it, add this line to `~/.bashrc` (or `~/.zshrc`) and open a new terminal: `export PATH="$HOME/.local/bin:$PATH"`. The installer warns you when it is missing.
+- **Claude config folder:** if you keep your Claude config somewhere else, the installer uses `$CLAUDE_CONFIG_DIR` instead of `~/.claude`. Check `echo $CLAUDE_CONFIG_DIR` before you install.
+- **"action needed: the brain added hook files" in the installer's output** (the upstream installer calls it `trust_review_required`; its full JSON result is kept in `~/.local/state/ai-workspace-kit/brain-install-result.json`): the upstream brain added or changed hook files in the vault, and your client must approve them once before they run. Claude Code: start `claude` in the vault and accept the folder trust question. Codex: start `codex` in the vault and approve the hooks (`/hooks`, "Trust all and continue"). Gemini/Antigravity: trust the vault folder. Then open a new session. This is not an error.
 
 Then open your AI client in the vault folder.
 
 ## First run: check it works
 
-Run these four checks in a new terminal. Each one tells you what you should see.
+Run these checks in a new terminal. Each one tells you what you should see. The first three are for every client; the MCP rows are one per client: use the row of the client you have.
 
 | Command | You should see | If not |
 |---|---|---|
-| `skill-sync --check` | last line `total missing: 0, broken: 0, indirect: 0` | run `skill-sync` once, then check again |
+| `skill-sync --check` | last line `total missing: 0, broken: 0, indirect: 0`. A line `skipped: <folder> (client not set up)` only means that client has no config folder yet | run `skill-sync` once, then check again |
 | `context-guard check` | last line `result: OK (exit 0)` | `WARN` or `OVER` means the start-of-session notes are long: run `context-guard fix --dry-run` |
-| `brain-search "<any word you wrote in a note>"` | matching notes. In a new, empty vault you get a note that says it used the plain text search (fallback); that is normal | command not found: fix `PATH` (above) |
-| `claude mcp list` | `context7` and `team-board` in the list | not listed: `uv` is missing; install it and run `./install.sh` again |
+| `brain-search "<any word you wrote in a note>"` | matching notes (it syncs the search index first, so new notes are found). Rules not found? Try `Kurallar`. In a new, empty vault you get a note that says it used the plain text search (fallback); that is normal | command not found: fix `PATH` (above) |
+| Claude Code: `claude mcp list` | `context7` and `team-board` in the list (the installer adds them) | not listed: `uv` is missing; install it and run `./install.sh` again |
+| Codex: `codex mcp list` | `context7` and `team-board`, once you copied them from `settings/codex-config.example.toml` into `~/.codex/config.toml` (the installer does not edit that file) | not listed: copy the entries, replacing `__KIT__` and `__VAULT__` |
+| Gemini CLI: `gemini mcp list` (or `/mcp` inside `gemini`); Antigravity: `agy mcp list` | `context7` and `team-board`, once you merged them from `settings/gemini-mcp.example.json` (Gemini CLI: `~/.gemini/settings.json`; Antigravity: `~/.gemini/config/mcp_config.json`) | not listed: merge the `mcpServers` block, replacing `__KIT__` and `__VAULT__` |
 
 **team-board says "Not checked"?** That is expected at first. Claude Code only checks MCP servers in folders you trust. Run `claude` once inside the vault folder (`cd ~/ai-workspace/brain && claude`), accept the trust question, then run `claude mcp list` again.
 
@@ -166,7 +186,18 @@ Before each sub-agent call `ai-limits --pick simple|medium|heavy|image|team` rea
 
 ## Team board MCP
 
-`mcp/team-board` is a small local MCP server (stdio, Python, `uv`). Tools: `send`, `inbox`, `reply`, `topics`, `brain_search`, `read_note`. Messages live in `~/.local/share/team-board/team.db` for 90 days. `read_note` cannot leave the vault and refuses `.claude`, `_archive`, `receipts` and private notes. The installer also registers [context7](https://context7.com) for library docs.
+`mcp/team-board` is a small local MCP server (stdio, Python, `uv`). Tools and their arguments:
+
+| Tool | Arguments |
+|---|---|
+| `send` | `to` (agent name or `all`), `topic`, `text`, `sender` (optional; default: this client's name) |
+| `inbox` | `who` (optional; default: this client), `unread_only` (default true), `limit` (default 20) |
+| `reply` | `message_id`, `text`, `sender` (optional) |
+| `topics` | none |
+| `brain_search` | `query`, `limit` (default 5) |
+| `read_note` | `path` (inside the vault) |
+
+Example: `send(to="codex", topic="review", text="Please review the diff in ~/proj")`. Messages live in `~/.local/share/team-board/team.db` for 90 days. `read_note` cannot leave the vault and refuses `.claude`, `_archive`, `receipts` and private notes. The installer also registers [context7](https://context7.com) for library docs.
 
 More: [docs/mcp.md](docs/mcp.md).
 

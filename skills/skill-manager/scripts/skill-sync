@@ -13,12 +13,15 @@
 # Vault: $AI_KIT_VAULT, otherwise found from this script's place
 # (<vault>/.agents/skills/skill-manager/scripts/skill-sync).
 # Extra targets: SKILL_SYNC_TARGETS="dir1 dir2".
+# A target whose parent folder is missing (client not set up) is skipped and listed as "skipped:".
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 VAULT="${AI_KIT_VAULT:-$(cd "$script_dir/../../../.." && pwd)}"
 SOURCE="$VAULT/.agents/skills"
-TARGETS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills $HOME/.codex/skills $HOME/.gemini/config/skills ${SKILL_SYNC_TARGETS:-}"
+CLAUDE_TARGET="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
+GEMINI_TARGET="$HOME/.gemini/config/skills"
+ALL_TARGETS="$CLAUDE_TARGET $HOME/.codex/skills $GEMINI_TARGET ${SKILL_SYNC_TARGETS:-}"
 
 check=0
 if [ "${1:-}" = "--check" ]; then
@@ -37,6 +40,10 @@ skip_for_target() {
     beyin*) ;;
     *) return 1 ;;
   esac
+  # The Claude folder can be anywhere through $CLAUDE_CONFIG_DIR, so it is compared as a whole.
+  if [ "$target" = "$CLAUDE_TARGET" ] || [ "$target" = "$GEMINI_TARGET" ]; then
+    return 1
+  fi
   case "$target" in
     */.claude*/skills | */.gemini/config/skills) return 1 ;;
   esac
@@ -48,6 +55,16 @@ if [ ! -d "$SOURCE" ]; then
   exit 1
 fi
 
+# A target whose client folder does not exist is skipped, and said so (nothing is created there).
+TARGETS=""
+for target in $ALL_TARGETS; do
+  if [ -d "$(dirname "$target")" ]; then
+    TARGETS="$TARGETS $target"
+  else
+    echo "skipped: $target (client not set up)"
+  fi
+done
+
 for skill in "$SOURCE"/*/; do
   name=$(basename "$skill")
   [ -f "$skill/SKILL.md" ] || continue
@@ -55,8 +72,6 @@ for skill in "$SOURCE"/*/; do
     if skip_for_target "$name" "$target"; then
       continue
     fi
-    # The agent is not installed on this machine.
-    [ -d "$(dirname "$target")" ] || continue
     path="$target/$name"
 
     if [ -L "$path" ] && [ ! -e "$path" ]; then
@@ -94,4 +109,9 @@ for skill in "$SOURCE"/*/; do
   done
 done
 
-echo "total missing: $missing, broken: $broken, indirect: $indirect"
+if [ "$check" -eq 1 ]; then
+  echo "total missing: $missing, broken: $broken, indirect: $indirect"
+else
+  # The counts are what was found before this run fixed them; `skill-sync --check` shows the result.
+  echo "before linking: $missing to link, $broken broken, $indirect indirect (fixed now; check with skill-sync --check)"
+fi

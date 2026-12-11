@@ -41,6 +41,13 @@ DEFAULT_MODELS = {
     "heavy": {"claude": "claude opus", "codex": "codex best-model effort=high", "antigravity": "gemini strongest-model"},
     "image": {},
 }
+CLIS = {  # key: commands that mean the provider can be used on this machine
+    "claude": ("claude",),
+    "codex": ("codex",),
+    "antigravity": ("agy", "gemini"),
+}
+GEMINI_CSRF_HINT = ("Gemini usage is read through the Antigravity app; if you use only Gemini CLI, "
+                    "ignore this error.")
 STATE = Path.home() / ".local/state/ai-limits/state.json"
 MODELS_FILE = Path.home() / ".config/ai-workspace-kit/models.json"
 CACHE_SECONDS = 120
@@ -50,6 +57,10 @@ FULL = 80
 def enabled_providers():
     raw = os.environ.get("AI_LIMITS_PROVIDERS", "claude,codex,antigravity")
     return [p.strip() for p in raw.split(",") if p.strip() in PROVIDERS]
+
+
+def cli_installed(key):
+    return any(shutil.which(command) for command in CLIS.get(key, ()))
 
 
 def load_models():
@@ -99,6 +110,8 @@ def read_provider(key):
         return result
     if data.get("error"):
         result["error"] = data["error"].get("message", "error")
+        if key == "antigravity" and "csrf" in result["error"].lower():
+            result["hint"] = GEMINI_CSRF_HINT
         return result
     usage = data.get("usage") or {}
     result["plan"] = usage.get("loginMethod") or (usage.get("identity") or {}).get("loginMethod")
@@ -131,18 +144,28 @@ def has_room(usage):
 
 
 def pick(state, level, models):
-    """Model suggestion. Output starts with the provider ('claude', 'codex', 'gemini') or 'none:'."""
+    """Model suggestion. Output starts with the provider ('claude', 'codex', 'gemini') or 'none:'.
+
+    A provider whose CLI is not installed (claude, codex, agy/gemini) is never suggested.
+    """
     usage = {p["key"]: p.get("headline") for p in state.get("providers", [])}
     claude = usage.get("claude")
-    options = models.get(level, {})
+    installed = {key for key in PROVIDERS if cli_installed(key)}
+    options = {key: value for key, value in models.get(level, {}).items() if key in installed}
     if level == "team":
+        others = "/".join(name for key, name in (("codex", "codex"), ("antigravity", "gemini")) if key in installed)
+        if "claude" not in installed:
+            return f"leader=this session, sub-agents={others or 'none (no AI CLI found)'}"
         if claude is None:
-            return "leader=this session, sub-agents=codex/gemini; Claude sub-agents only for short jobs (limit unknown)"
+            return (f"leader=this session, sub-agents={others or 'claude'}; "
+                    "Claude sub-agents only for short jobs (limit unknown)")
         if claude < 60:
             return "leader=opus sub-agents=opus|sonnet"
         if claude < 85:
             return "leader=opus sub-agents=sonnet|haiku"
-        return "leader=sonnet sub-agents=haiku (Claude quota tight: move sub-agent work to codex/gemini)"
+        if others:
+            return f"leader=sonnet sub-agents=haiku (Claude quota tight: move sub-agent work to {others})"
+        return "leader=sonnet sub-agents=haiku (Claude quota tight)"
     if level == "image":
         for key in ("codex", "antigravity", "claude"):
             if options.get(key) and has_room(usage.get(key)):
@@ -159,7 +182,24 @@ def pick(state, level, models):
     for key in order:
         if key in options and has_room(usage.get(key)):
             return options[key]
-    return "none: every provider is above 80% or could not be read; ask the user or check the usage pages"
+    if not installed:
+        return "none: no AI CLI found (claude, codex, agy, gemini)"
+    return "none: every installed provider is above 80% or could not be read; ask the user or check the usage pages"
+
+
+def pick_unread(level, models):
+    """--pick when no limit could be read: the first installed provider, marked as unchecked."""
+    if level == "team":
+        return pick({"providers": []}, level, models)
+    for key in ("claude", "codex", "antigravity"):
+        option = models.get(level, {}).get(key)
+        if option and cli_installed(key):
+            return f"{option} (limits could not be read: check the usage pages)"
+    if level not in models:
+        return "unknown level: simple|medium|heavy|image|team"
+    if not any(cli_installed(key) for key in PROVIDERS):
+        return "none: no AI CLI found (claude, codex, agy, gemini)"
+    return "none: no installed provider has a model for this level; ask the user"
 
 
 def state_paths():
@@ -221,12 +261,24 @@ def argument(name):
     return None
 
 
-def print_unreadable(models):
+def print_unreadable(models, state=None):
     level = argument("--pick")
-    if level is not None:
-        print(pick({"providers": []}, level, models) if level == "team" else
-              f"{models.get(level, {}).get('claude', 'claude sonnet')} (limits could not be read: check the usage pages)")
+    if "--json" in sys.argv:
+        providers = (state or {}).get("providers") or []
+        print(json.dumps({
+            "error": "limits could not be read",
+            "codexbar": bool(shutil.which("codexbar")),
+            "providers": providers,
+            "usage_pages": {key: USAGE_PAGES[key] for key in enabled_providers()},
+            **({"pick": pick_unread(level, models)} if level is not None else {}),
+        }, ensure_ascii=False))
         return
+    if level is not None:
+        print(pick_unread(level, models))
+        return
+    for provider in (state or {}).get("providers") or []:
+        if provider.get("hint"):
+            print(f"{provider['name']}: {provider.get('error')}\n  hint: {provider['hint']}")
     if not shutil.which("codexbar"):
         print("codexbar CLI not found: install it from https://github.com/steipete/CodexBar to read limits.")
     print("limits could not be read; check by hand:")
@@ -236,12 +288,14 @@ def print_unreadable(models):
 
 def show(state, models, age_minutes=None):
     if not state.get("providers") or all(p.get("headline") is None for p in state["providers"]):
-        return print_unreadable(models)
-    if "--json" in sys.argv:
-        print(json.dumps(dict(state, cache_minutes=age_minutes) if age_minutes is not None else state,
-                         ensure_ascii=False))
-        return None
+        return print_unreadable(models, state)
     level = argument("--pick")
+    if "--json" in sys.argv:
+        data = dict(state, cache_minutes=age_minutes) if age_minutes is not None else dict(state)
+        if level is not None:
+            data["pick"] = pick(state, level, models)
+        print(json.dumps(data, ensure_ascii=False))
+        return None
     if level is not None:
         print(pick(state, level, models))
         return None
@@ -251,6 +305,8 @@ def show(state, models, age_minutes=None):
         if provider["error"]:
             print(f"{provider['name']:7} ERROR: {provider['error']}")
             print(f"{'':7} -> check by hand: {USAGE_PAGES.get(provider['key'], '?')}")
+            if provider.get("hint"):
+                print(f"{'':7} hint: {provider['hint']}")
             continue
         parts = ", ".join(f"{w['name']} {w['percent']}%" for w in provider["windows"])
         print(f"{provider['name']:7} [{provider['plan'] or '?'}] {parts}")

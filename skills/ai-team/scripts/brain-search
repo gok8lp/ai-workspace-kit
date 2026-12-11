@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """brain-search "<topic>" [--limit N]: search the brain vault and print a readable summary.
 
-First tries `beyin.py context --no-sync`. If that fails (for example in a read-only sandbox, or when
+First runs a quiet `beyin.py sync` (failure ignored), then tries `beyin.py context --no-sync`. If that fails (for example in a read-only sandbox, or when
 the brain is not installed yet), it falls back to a plain grep over the vault's Markdown files.
 Vault: $AI_KIT_VAULT, otherwise the vault this script lives in
 (<vault>/.agents/skills/ai-team/scripts/brain-search).
@@ -15,7 +15,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-SKIPPED_DIRS = ("_archive", "_arsiv", ".git", "receipts", ".claude")
+# The grep fallback searches only the user's notes: archives, receipts and the folders that
+# AI tools and editors keep inside the vault (skills, hooks, settings) are left out.
+SKIPPED_DIRS = ("_archive", "_arsiv", "receipts", ".git", ".obsidian", ".trash",
+                ".agents", ".claude", ".codex", ".gemini", ".kiro", ".omp", ".opencode", ".pi")
 
 
 def vault_path():
@@ -23,7 +26,17 @@ def vault_path():
     return env if env else str(Path(__file__).resolve().parents[4])
 
 
+def brain_sync(vault):
+    """Index new notes first, so just-written notes are found. Any failure (read-only sandbox...) is ignored."""
+    try:
+        subprocess.run([sys.executable, f"{vault}/beyin.py", "--vault", vault, "sync"],
+                       capture_output=True, text=True, timeout=60)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def brain_context(vault, topic, limit):
+    brain_sync(vault)
     command = [sys.executable, f"{vault}/beyin.py", "--vault", vault, "--json",
                "context", "--no-sync", "--limit", str(limit), "--", topic]
     result = subprocess.run(command, capture_output=True, text=True, timeout=60)

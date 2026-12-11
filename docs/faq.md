@@ -32,7 +32,7 @@ Open `codex` in a terminal once and approve the new hooks. Check `~/.codex/hooks
 Say "leader mode off" in the chat. Or edit inside an allowed folder (vault reports, knowledge, tasks, receipts, companion, plans, temp).
 
 **`claude mcp list` shows team-board as "Not checked (folder not trusted)"**
-Claude Code checks servers only in trusted folders. Start `claude` in your workspace once and accept the trust question.
+Claude Code checks servers only in trusted folders. Start `claude` once in the vault folder (`cd ~/ai-workspace/brain && claude`) and accept the trust question, then run `claude mcp list` again.
 
 **team-board fails to start**
 Run it by hand to see the error: `uv run --directory <kit>/mcp/team-board python -m team_board.server --who test`. It must wait silently for input (stop with Ctrl+C). `uv` must be on the `PATH` that your client uses.

@@ -13,6 +13,7 @@ A skill is a folder with a `SKILL.md` that tells an agent the best known way to 
 | `brain-maintenance` | Weekly brain upkeep: questions for the user, jobs for the agent |
 | `brain-sync` | Keep the vault in sync with a private git remote across devices; shared Claude memory |
 | `team-board` | Using the local team-board MCP (messages between agents, brain search) |
+| `context-budget` | How agents keep the start-of-session notes short (goes with `context-guard`) |
 
 ## Third-party skills
 

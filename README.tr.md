@@ -23,12 +23,29 @@ Terminalde AI kod asistanı (Claude Code, Codex, Gemini CLI) kullananlar için h
    ```bash
    ./install.sh --dry-run
    ```
-3. Kur (başka klasör seçmezsen beyin `~/ai-workspace/brain` altına kurulur):
+3. Kur. Beyin ("vault") varsayılan olarak `~/ai-workspace/brain` altına kurulur; `--vault` yalnız bunu değiştirir:
    ```bash
    ./install.sh --vault ~/ai-workspace/brain --lang tr
    ```
 
+3. adımı çalıştırmadan önce bilmen gerekenler:
+- **PATH:** beş yeni komut `~/.local/bin` altına bağlanır. Bu klasör `PATH`'inde olmalı. `echo $PATH` çıktısında yoksa şu satırı `~/.bashrc` (ya da `~/.zshrc`) dosyasına ekle ve yeni bir terminal aç: `export PATH="$HOME/.local/bin:$PATH"`. Eksikse kurulum seni uyarır.
+- **Claude ayarlarını düzenler.** Claude Code için `settings.json` içine hook kayıtları ekler, `CLAUDE.md` dosyasına kısa bir işaretçi bloğu yazar ve iki MCP sunucusunu (`context7`, `team-board`) kullanıcı kapsamında kaydeder. Codex ve Gemini'ye de aynı türden işaretçi bloğu yazılır. Her dosyanın önce yedeği alınır (`~/.local/state/ai-workspace-kit/backup-<tarih>/`), kendi kayıtların korunur, `./uninstall.sh` yalnız kit'in eklediklerini kaldırır. Claude ayarların başka bir yerdeyse önce `CLAUDE_CONFIG_DIR` değişkenini ayarla; kurulum `~/.claude` yerine o klasörü kullanır.
+
 Sonra AI istemcini vault klasöründe aç.
+
+## İlk çalıştırma: çalıştığını kontrol et
+
+Bu dört kontrolü yeni bir terminalde çalıştır. Her biri ne görmen gerektiğini söyler.
+
+| Komut | Görmen gereken | Değilse |
+|---|---|---|
+| `skill-sync --check` | son satır `total missing: 0, broken: 0, indirect: 0` | bir kez `skill-sync` çalıştır, sonra tekrar kontrol et |
+| `context-guard check` | son satır `result: OK (exit 0)` | `WARN` ya da `OVER` oturum başı notlarının uzun olduğunu gösterir: `context-guard fix --dry-run` çalıştır |
+| `brain-search "<bir notta yazdığın herhangi bir kelime>"` | eşleşen notlar. Yeni, boş bir vault'ta düz metin aramasına (fallback) düşüldüğünü söyleyen bir not görürsün; bu normaldir | komut bulunamadı: `PATH`'i düzelt (yukarıda) |
+| `claude mcp list` | listede `context7` ve `team-board` | listede yoksa `uv` eksiktir; kur ve `./install.sh`'ı tekrar çalıştır |
+
+**team-board "Not checked" mı diyor?** İlk başta bu beklenir. Claude Code MCP sunucularını yalnız güvendiğin klasörlerde kontrol eder. Vault klasöründe bir kez `claude` aç (`cd ~/ai-workspace/brain && claude`), güven sorusunu kabul et, sonra `claude mcp list` komutunu tekrar çalıştır.
 
 **Kurunca ne değişir:** asistanların her oturuma bir öncekinin notlarıyla başlar, her mesajda skill önerisi alır, aynı kurallara uyar ve beş yeni komutun olur: `brain-search`, `skill-sync`, `ai-limits`, `brain-maintenance`, `context-guard`. Kurulumun dokunduğu her dosyanın önce yedeği alınır; `./uninstall.sh` hepsini geri alır.
 
@@ -103,11 +120,33 @@ Beyin aracı MIT lisanslı upstream proje [avenoxai/avenoxbeyin](https://github.
 - **reports/**: her kritik iş için bir rapor.
 - **receipts/**: oturum sonunda `beyin.py receipt` yazar.
 
+**Önce Türkçe adlar.** Upstream beyin, companion notları ve başlangıç skill'leri önce Türkçe yazılmıştır; İngilizce şablonlarla kursan bile vault'unda Türkçe dosya ve klasör adları görürsün. Başlıcaları (İngilizce karşılıklarıyla, yabancı ekip arkadaşları ve araçlar bu adları böyle anar):
+
+| Gördüğün ad | Anlamı (İngilizce) |
+|---|---|
+| `🔮 850-Companion/` | companion klasörü: her oturum başında okunan notlar |
+| `Kurallar.md` | Rules |
+| `Kurallar-Detay.md` | kuralların tam metni (`Kurallar.md` kırpılırsa) |
+| `Threads.md`, `Last-Session.md`, `Core.md`, `Journal.md` | açık konular, son oturum kartı, temel bilgiler, günlük (adları zaten İngilizce) |
+| `Arşiv/` | Archive (eski tarihçe) |
+| `🏰 300-Projects/<proje>/Kurallar.md` | tek bir projenin kuralları |
+| `beyin`, `beyin-doktor`, `beyin-guncelle`, `beyin-kontrol`, `veri-cek` | beyin skill'leri: hafıza işi, sağlık kontrolü, güncelleme, hafıza denetimi, başka sohbet uygulamasının senin hakkında bildiklerini taşıma |
+
+`context-guard` companion klasörünü adındaki `Companion` kelimesinden bulur ve hem `Rules.md` hem `Kurallar.md` adını kabul eder. Kit'in kendi notları ve skill'leri İngilizcedir; `--lang tr` Türkçe çalışma alanı şablonlarını verir.
+
 Ayrıntı: [docs/brain.md](docs/brain.md) (İngilizce).
 
 ## Skill'ler ve skill yönlendirici
 
-Kit kendi yedi skill'ini ve `--no-skills` vermezsen 48 üçüncü taraf skill'i kurar; bunlar kendi depolarından sabit bir commit'te indirilir (lisans tablosuna bak). `skill-sync` hepsini `~/.claude/skills`, `~/.codex/skills` ve `~/.gemini/config/skills` altına bağlar.
+Yeni bir kurulumda üç tür skill vardır, toplam 61:
+
+| Tür | Sayı | Nereden gelir |
+|---|---|---|
+| Kit skill'leri | 8 | bu depo (`skills/`) |
+| Beyin başlangıç skill'leri | 5 | upstream beyin kurulumu (`beyin*`, `veri-cek`); Türkçedir |
+| Üçüncü taraf skill'ler | 48 | kendi depolarından sabit bir commit'te indirilir (lisans tablosuna bak); `--no-skills` ile atlanır |
+
+`--no-skills` ile 13 skill olur. `skill-sync` hepsini `~/.claude/skills`, `~/.codex/skills` ve `~/.gemini/config/skills` altına bağlar.
 
 Skill yönlendirici hook her mesajı okur ve uyan skill'leri önerir (İngilizce ve Türkçe anahtar kelimeler; kolayca genişletilir). Asistanı hiçbir zaman durdurmaz.
 

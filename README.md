@@ -23,12 +23,29 @@ A ready-made working setup for people who use AI coding assistants in the termin
    ```bash
    ./install.sh --dry-run
    ```
-3. Install (the brain goes to `~/ai-workspace/brain` unless you pick another folder):
+3. Install. The brain (the "vault") goes to `~/ai-workspace/brain` by default; `--vault` only changes that:
    ```bash
    ./install.sh --vault ~/ai-workspace/brain
    ```
 
+Good to know before you run step 3:
+- **PATH:** the five new commands are linked into `~/.local/bin`. That folder must be on your `PATH`. If `echo $PATH` does not show it, add this line to `~/.bashrc` (or `~/.zshrc`) and open a new terminal: `export PATH="$HOME/.local/bin:$PATH"`. The installer warns you when it is missing.
+- **It edits your Claude config.** With Claude Code it merges hook entries into `settings.json`, adds a short pointer block to `CLAUDE.md`, and registers two MCP servers (`context7`, `team-board`) at user scope. Codex and Gemini get the same kind of pointer block. Every file is backed up first (to `~/.local/state/ai-workspace-kit/backup-<date>/`), your own entries are kept, and `./uninstall.sh` removes only what the kit added. If you keep your Claude config somewhere else, set `CLAUDE_CONFIG_DIR` first; the installer uses that folder instead of `~/.claude`.
+
 Then open your AI client in the vault folder.
+
+## First run: check it works
+
+Run these four checks in a new terminal. Each one tells you what you should see.
+
+| Command | You should see | If not |
+|---|---|---|
+| `skill-sync --check` | last line `total missing: 0, broken: 0, indirect: 0` | run `skill-sync` once, then check again |
+| `context-guard check` | last line `result: OK (exit 0)` | `WARN` or `OVER` means the start-of-session notes are long: run `context-guard fix --dry-run` |
+| `brain-search "<any word you wrote in a note>"` | matching notes. In a new, empty vault you get a note that says it used the plain text search (fallback); that is normal | command not found: fix `PATH` (above) |
+| `claude mcp list` | `context7` and `team-board` in the list | not listed: `uv` is missing; install it and run `./install.sh` again |
+
+**team-board says "Not checked"?** That is expected at first. Claude Code only checks MCP servers in folders you trust. Run `claude` once inside the vault folder (`cd ~/ai-workspace/brain && claude`), accept the trust question, then run `claude mcp list` again.
 
 **What changes after installing:** your assistants start each session with the notes of the last one, get a skill suggestion for every message, follow the same rules, and have five new commands: `brain-search`, `skill-sync`, `ai-limits`, `brain-maintenance`, `context-guard`. Every file the installer touches is backed up first; `./uninstall.sh` takes it all back.
 
@@ -103,11 +120,33 @@ The brain tool comes from the MIT-licensed upstream project [avenoxai/avenoxbeyi
 - **reports/**: one report per critical job.
 - **receipts/**: written by `beyin.py receipt` at the end of a session.
 
+**Turkish-first names.** The upstream brain and its companion notes and starter skills are written in Turkish first. You will see Turkish file and folder names in your vault even if you install with the English templates. The main ones:
+
+| You will see | It means |
+|---|---|
+| `🔮 850-Companion/` | the companion folder (the notes read at every session start) |
+| `Kurallar.md` | Rules |
+| `Kurallar-Detay.md` | full text of the rules (when `Kurallar.md` is cut short) |
+| `Threads.md`, `Last-Session.md`, `Core.md`, `Journal.md` | open threads, last session card, core facts, journal (English names already) |
+| `Arşiv/` | Archive (old history) |
+| `🏰 300-Projects/<project>/Kurallar.md` | rules for one project |
+| `beyin`, `beyin-doktor`, `beyin-guncelle`, `beyin-kontrol`, `veri-cek` | brain skills: memory work, health check, update, memory audit, import what another chat app knows about you |
+
+`context-guard` finds the companion folder by the word `Companion` in its name and accepts both `Rules.md` and `Kurallar.md`. The kit's own notes, skills and docs are in English (`--lang tr` gives Turkish workspace templates).
+
 More: [docs/brain.md](docs/brain.md).
 
 ## Skills and the skill router
 
-The kit installs its seven own skills and, unless you pass `--no-skills`, 48 third-party skills downloaded from their original repos at a fixed commit (see the license table). `skill-sync` links them into `~/.claude/skills`, `~/.codex/skills` and `~/.gemini/config/skills`.
+A fresh install has three kinds of skills, 61 in total:
+
+| Kind | Count | Where they come from |
+|---|---|---|
+| Kit skills | 8 | this repo (`skills/`) |
+| Brain starter skills | 5 | the upstream brain installer (`beyin*`, `veri-cek`); they are in Turkish |
+| Third-party skills | 48 | downloaded from their original repos at a fixed commit (see the license table); skipped with `--no-skills` |
+
+With `--no-skills` you get 13. `skill-sync` links them into `~/.claude/skills`, `~/.codex/skills` and `~/.gemini/config/skills`.
 
 The skill router hook reads each message and suggests matching skills (English and Turkish keywords; easy to extend). It never blocks the assistant.
 

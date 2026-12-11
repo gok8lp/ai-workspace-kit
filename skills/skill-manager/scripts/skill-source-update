@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Keep third-party skills in the vault up to date with their source repos.
+
+Source list: ../references/skill-sources.json (repo -> skill -> commit the vault copy came from).
+What it does:
+  1. Keeps a clone of each repo under CLONE_DIR (first time a blobless clone, then fetch + reset).
+  2. For each skill: did upstream change since the recorded commit? Was the vault copy edited locally?
+  3. Applies a change automatically ONLY when the vault copy equals the recorded commit, every
+     changed file is .md, and no added line matches a risky pattern. Then the commit is updated.
+  4. Everything else is written as "review" to the status file. Nothing is deleted.
+Usage: skill-source-update [--dry-run]   (--dry-run: report only, do not write to the vault)
+Environment: SKILL_CLONE_DIR (default ~/.cache/skill-sources),
+             SKILL_STATUS (default ~/.local/state/skill-source-update/status.json).
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+VAULT_SKILLS = HERE.parent.parent  # <vault>/.agents/skills
+SOURCE_LIST = HERE.parent / "references" / "skill-sources.json"
+CLONE_DIR = Path(os.environ.get("SKILL_CLONE_DIR", Path.home() / ".cache" / "skill-sources"))
+STATUS = Path(os.environ.get("SKILL_STATUS", Path.home() / ".local/state/skill-source-update/status.json"))
+BACKUP_DIR = Path.home() / ".cache" / "skill-source-backup"
+RISK = re.compile(
+    r"curl[^\n|]*\|\s*(ba|z)?sh|wget[^\n|]*\|\s*(ba|z)?sh|base64\s+-d|eval\s*\(|rm\s+-rf\s+[/~$]"
+    r"|ignore (all|previous) instructions|sudoers|\.ssh/|api[_-]?key\s*[:=]", re.I)
+
+
+def git(repo, *args, check=True):
+    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=600)
+    if check and result.returncode:
+        raise RuntimeError(f"git {' '.join(args[:2])}: {result.stderr.strip()[:300]}")
+    return result.stdout
+
+
+def update_clone(name):
+    target = CLONE_DIR / name.replace("/", "__")
+    if not (target / ".git").exists():
+        CLONE_DIR.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--quiet", "--filter=blob:none", f"https://github.com/{name}", str(target)],
+                       check=True, capture_output=True, text=True, timeout=900)
+    git(target, "fetch", "--quiet", "--prune", "origin")
+    git(target, "reset", "--quiet", "--hard", "origin/HEAD")
+    return target
+
+
+def find_skill_dir(repo, skill):
+    candidates = [p for p in git(repo, "ls-files", "*/SKILL.md", "SKILL.md").split("\n")
+                  if p and (p.split("/")[-2:-1] == [skill] or p == "SKILL.md")]
+    candidates.sort(key=lambda p: (p != f"skills/{skill}/SKILL.md", p.count("/"), p))
+    return str(Path(candidates[0]).parent) if candidates else None
+
+
+def tree(repo, rev, path):
+    """{relative file: blob hash} for the files under rev:path."""
+    prefix = "" if path == "." else path + "/"
+    output = git(repo, "ls-tree", "-r", rev, "--", prefix or ".", check=False)
+    files = {}
+    for line in output.splitlines():
+        if "\t" in line:
+            meta, name = line.split("\t", 1)
+            files[name[len(prefix):]] = meta.split()[2]
+    return files
+
+
+def vault_tree(repo, folder):
+    files = [p for p in folder.rglob("*") if p.is_file() and ".git" not in p.parts]
+    if not files:
+        return {}
+    hashes = git(repo, "hash-object", "--", *map(str, files)).split()
+    return {str(p.relative_to(folder)): h for p, h in zip(files, hashes)}
+
+
+def without_attribution(vault, upstream):
+    """LICENSE/NOTICE files added for attribution do not count as local edits."""
+    return {k: v for k, v in vault.items() if k in upstream or not k.upper().startswith(("LICENSE", "NOTICE"))}
+
+
+def check_skill(repo, skill, recorded, dry_run, fixed_path=None):
+    result = {"skill": skill, "recorded_commit": recorded}
+    path = fixed_path or find_skill_dir(repo, skill)
+    if not path:
+        return {**result, "status": "missing-upstream"}
+    result["path"] = path
+    head = git(repo, "rev-parse", "--short=7", "HEAD").strip()
+    new = tree(repo, "HEAD", path)
+    vault = vault_tree(repo, VAULT_SKILLS / skill)
+    if not vault:
+        return {**result, "status": "not-installed"}
+    if recorded is None or not git(repo, "cat-file", "-t", recorded, check=False).strip():
+        vault = without_attribution(vault, new)
+        status = "current" if vault == new else "review"
+        return {**result, "status": status, "reason": "no recorded commit", "head": head}
+    old = tree(repo, recorded, path)
+    vault = without_attribution(vault, old)
+    if old == new:
+        return {**result, "status": "current"}
+    changed = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+    result.update(head=head, changed=changed[:40])
+    if vault != old:
+        return {**result, "status": "review", "reason": "vault copy was edited locally"}
+    if any(not name.endswith(".md") for name in changed):
+        return {**result, "status": "review", "reason": "a non-.md file changed"}
+    diff = git(repo, "diff", recorded, "HEAD", "--", path)
+    risky = sorted({m.group(0)[:60] for line in diff.splitlines() if line.startswith("+")
+                    for m in [RISK.search(line)] if m})
+    if risky:
+        return {**result, "status": "review", "reason": "risky pattern", "risk": risky}
+    if dry_run:
+        return {**result, "status": "can-apply"}
+    apply_change(repo, path, skill, changed, new)
+    return {**result, "status": "applied", "new_commit": head}
+
+
+def apply_change(repo, path, skill, changed, new):
+    target = VAULT_SKILLS / skill
+    shutil.copytree(target, BACKUP_DIR / f"{skill}-{time.strftime('%Y%m%d-%H%M%S')}")
+    for name in changed:
+        file = target / name
+        if name in new:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            blob = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{path}/{name}"],
+                                  capture_output=True, check=True).stdout
+            file.write_bytes(blob)
+        elif file.exists():  # removed upstream: rename, do not delete
+            file.rename(file.with_name(file.name + f".removed-upstream-{time.strftime('%Y%m%d')}"))
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temp, path)
+
+
+def main():
+    dry_run = "--dry-run" in sys.argv
+    sources = json.loads(SOURCE_LIST.read_text(encoding="utf-8"))
+    status = {"time": int(time.time()), "repos": {}, "skills": []}
+    for name, info in sources["repos"].items():
+        try:
+            repo = update_clone(name)
+            status["repos"][name] = {"ok": True, "head": git(repo, "rev-parse", "--short=7", "HEAD").strip()}
+        except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+            status["repos"][name] = {"ok": False, "error": str(exc)[:300]}
+            continue
+        for skill, recorded in info["skills"].items():
+            try:
+                result = check_skill(repo, skill, recorded, dry_run, info.get("paths", {}).get(skill))
+            except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+                result = {"skill": skill, "status": "error", "error": str(exc)[:300]}
+            result["repo"] = name
+            status["skills"].append(result)
+            if result["status"] == "applied":
+                info["skills"][skill] = result["new_commit"]
+    if not dry_run:
+        write_json(SOURCE_LIST, sources)
+    summary = {}
+    for result in status["skills"]:
+        summary[result["status"]] = summary.get(result["status"], 0) + 1
+    status["summary"] = summary
+    status["repo_errors"] = [r for r, v in status["repos"].items() if not v["ok"]]
+    write_json(STATUS, status)
+    print(json.dumps({"summary": summary, "repo_errors": status["repo_errors"], "status_file": str(STATUS)}))
+    return 1 if status["repo_errors"] or summary.get("error") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

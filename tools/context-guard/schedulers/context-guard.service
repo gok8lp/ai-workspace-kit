@@ -1,0 +1,14 @@
+# systemd user unit. Install:
+#   cp context-guard.service context-guard.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now context-guard.timer
+# Set the vault once:  systemctl --user edit context-guard.service
+#   [Service]
+#   Environment=CONTEXT_GUARD_VAULT=/path/to/your/vault
+[Unit]
+Description=context-guard weekly fix + check of the session-opening notes
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/context-guard/schedulers/context-guard-weekly.sh
+# Exit 1 (warn) and 2 (over) are reports, not failures.
+SuccessExitStatus=1 2

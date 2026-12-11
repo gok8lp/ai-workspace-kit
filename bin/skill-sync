@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# skill-sync: link vault skills into every agent's skill folder (runs the vault copy of the skill script).
+set -euo pipefail
+bin_dir=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# shellcheck source=bin/kit-vault.sh
+. "$bin_dir/kit-vault.sh"
+exec bash "$VAULT/.agents/skills/skill-manager/scripts/skill-sync" "$@"

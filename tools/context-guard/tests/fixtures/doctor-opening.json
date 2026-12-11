@@ -1,0 +1,21 @@
+{
+ "status": "ok",
+ "companion_opening": {
+  "status": "clipped",
+  "budget": 9000,
+  "harness": "claude",
+  "measurement": "reference_opening",
+  "rendered_chars": 9000,
+  "client_units": 9005,
+  "client_unit": "utf-16",
+  "identity": "Core.md",
+  "identity_warn_share": 400,
+  "files": {
+   "Core.md": {"chars": 4298, "share": 841, "clipped": true, "omitted": false, "rendered_chars": 841, "source_chars": 815},
+   "Kurallar.md": {"chars": 381, "share": 381, "clipped": false, "omitted": false, "rendered_chars": 381},
+   "Last-Session.md": {"chars": 3054, "share": 1332, "clipped": true, "omitted": false, "rendered_chars": 1332},
+   "Threads.md": {"chars": 7557, "share": 3636, "clipped": true, "omitted": false, "rendered_chars": 3636},
+   "Journal.md": {"chars": 123, "share": 123, "clipped": false, "omitted": false, "rendered_chars": 123}
+  }
+ }
+}

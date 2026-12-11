@@ -1,0 +1,2 @@
+# Add with `crontab -e`. Every Sunday 09:30: fix (deletes nothing), then check. Change the vault path.
+30 9 * * 0  { export CONTEXT_GUARD_VAULT="$HOME/path/to/vault"; "$HOME/.local/bin/context-guard" fix; "$HOME/.local/bin/context-guard" check; } >> /tmp/context-guard.log 2>&1

@@ -1,0 +1,12 @@
+{
+  "_about": "Antigravity (agy): merge mcpServers into ~/.gemini/config/mcp_config.json. Gemini CLI: merge into ~/.gemini/settings.json and use httpUrl instead of serverUrl for context7. Replace __KIT__ and __VAULT__. Headless agy also needs \"mcp(team-board/*)\" in permissions.allow.",
+  "mcpServers": {
+    "context7": {
+      "serverUrl": "https://mcp.context7.com/mcp"
+    },
+    "team-board": {
+      "command": "uv",
+      "args": ["run", "--quiet", "--directory", "__KIT__/mcp/team-board", "python", "-m", "team_board.server", "--who", "gemini", "--vault", "__VAULT__"]
+    }
+  }
+}

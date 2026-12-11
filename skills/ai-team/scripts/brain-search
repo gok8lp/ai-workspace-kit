@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""brain-search "<topic>" [--limit N]: search the brain vault and print a readable summary.
+
+First tries `beyin.py context --no-sync`. If that fails (for example in a read-only sandbox, or when
+the brain is not installed yet), it falls back to a plain grep over the vault's Markdown files.
+Vault: $AI_KIT_VAULT, otherwise the vault this script lives in
+(<vault>/.agents/skills/ai-team/scripts/brain-search).
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SKIPPED_DIRS = ("_archive", "_arsiv", ".git", "receipts", ".claude")
+
+
+def vault_path():
+    env = os.environ.get("AI_KIT_VAULT")
+    return env if env else str(Path(__file__).resolve().parents[4])
+
+
+def brain_context(vault, topic, limit):
+    command = [sys.executable, f"{vault}/beyin.py", "--vault", vault, "--json",
+               "context", "--no-sync", "--limit", str(limit), "--", topic]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    return json.loads(result.stdout)["records"]
+
+
+def title_of(text):
+    match = re.search(r"^#+\s*(.+)$", text, re.M)
+    return match.group(1).strip() if match else "(no title)"
+
+
+def print_record(record):
+    text = record.get("text") or ""
+    print(f"## {record.get('source', '?')}\n{title_of(text)}\n{' '.join(text.split())[:400]}\n")
+
+
+def grep_files(vault, word, limit):
+    command = ["grep", "-rIl", "-i", "--include=*.md", *[f"--exclude-dir={d}" for d in SKIPPED_DIRS],
+               "-e", word, "--", vault]
+    return subprocess.run(command, capture_output=True, text=True).stdout.split("\n")[:limit]
+
+
+def matching_lines(path, word, count=2):
+    command = ["grep", "-i", "-m", str(count), "-e", word, "--", path]
+    return subprocess.run(command, capture_output=True, text=True).stdout.strip().splitlines()
+
+
+def fallback_search(vault, topic, limit):
+    print("(fallback search: beyin.py gave no result, searched the vault with grep)\n")
+    word = max(topic.split(), key=len)  # longest word: usually the most specific
+    for path in filter(None, grep_files(vault, word, limit)):
+        print(f"## {path}")
+        for line in matching_lines(path, word):
+            print(f"  {line.strip()[:200]}")
+        print()
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("topic")
+    parser.add_argument("--limit", type=int, default=5)
+    args = parser.parse_args()
+    vault = vault_path()
+    if not args.topic.strip():
+        parser.error("topic is empty")
+    try:
+        records = brain_context(vault, args.topic, args.limit)
+    except Exception:  # noqa: BLE001 - any failure means: use the fallback
+        return fallback_search(vault, args.topic, args.limit)
+    if not records:
+        # A new vault has no search index yet; plain text search still finds notes.
+        return fallback_search(vault, args.topic, args.limit)
+    for record in records:
+        print_record(record)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

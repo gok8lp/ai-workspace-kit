@@ -1,0 +1,126 @@
+{
+  "_about": "Third-party skills: source repo, license and the commit the vault copy comes from. scripts/third-party-skills.sh installs from this list; skill-source-update reads and updates it. 'paths' fixes the folder of a skill when automatic search would pick the wrong one. You can edit this file by hand.",
+  "repos": {
+    "obra/superpowers": {
+      "license": "MIT",
+      "skills": {
+        "brainstorming": "22f0b46",
+        "writing-plans": "22f0b46",
+        "executing-plans": "22f0b46",
+        "subagent-driven-development": "22f0b46",
+        "dispatching-parallel-agents": "22f0b46",
+        "systematic-debugging": "22f0b46",
+        "test-driven-development": "22f0b46",
+        "verification-before-completion": "22f0b46",
+        "requesting-code-review": "22f0b46",
+        "receiving-code-review": "22f0b46",
+        "using-superpowers": "22f0b46"
+      }
+    },
+    "anthropics/skills": {
+      "license": "Apache-2.0",
+      "skills": {
+        "frontend-design": "e4bb5d9",
+        "webapp-testing": "e4bb5d9",
+        "mcp-builder": "e4bb5d9"
+      }
+    },
+    "zarazhangrui/frontend-slides": {
+      "license": "MIT",
+      "skills": {
+        "frontend-slides": "9906a34"
+      }
+    },
+    "trailofbits/skills": {
+      "license": "CC-BY-SA-4.0",
+      "paths": {
+        "static-analysis-semgrep": "plugins/static-analysis/skills/semgrep"
+      },
+      "skills": {
+        "static-analysis-semgrep": "149d7b2",
+        "supply-chain-risk-auditor": "149d7b2",
+        "firebase-apk-scanner": "149d7b2",
+        "differential-review": "149d7b2",
+        "modern-python": "149d7b2",
+        "rust-review": "149d7b2",
+        "sharp-edges": "149d7b2",
+        "property-based-testing": "149d7b2"
+      }
+    },
+    "K-Dense-AI/claude-scientific-skills": {
+      "license": "MIT",
+      "skills": {
+        "scientific-writing": "c21d13b"
+      }
+    },
+    "cloudflare/security-audit-skill": {
+      "license": "MIT",
+      "skills": {
+        "security-audit": "c1c8a8c1"
+      }
+    },
+    "android/skills": {
+      "license": "Apache-2.0",
+      "skills": {
+        "testing-setup": "3b5552a",
+        "anr-audit-and-fix": "7f7b217",
+        "android-permissions-security": "7f7b217",
+        "android-intent-security": "7f7b217",
+        "jetpack-compose-performance": "3b5552a",
+        "r8-analyzer": "7f7b217",
+        "edge-to-edge": "7f7b217",
+        "agp-9-upgrade": "3b5552a"
+      }
+    },
+    "Kotlin/kotlin-agent-skills": {
+      "license": "Apache-2.0",
+      "skills": {
+        "kotlin-tooling-agp9-migration": "087f568",
+        "kotlin-tooling-java-to-kotlin": "087f568"
+      }
+    },
+    "caru-ini/stack-diagram": {
+      "license": "MIT",
+      "skills": {
+        "stack-diagram": "1b37594"
+      }
+    },
+    "nextlevelbuilder/ui-ux-pro-max-skill": {
+      "license": "MIT",
+      "skills": {
+        "ui-ux-pro-max": "21d0145"
+      }
+    },
+    "DietrichGebert/ponytail": {
+      "license": "MIT",
+      "skills": {
+        "ponytail": "ebd8654"
+      }
+    },
+    "affaan-m/ECC": {
+      "license": "MIT",
+      "skills": {
+        "kotlin-patterns": "4adeee6",
+        "kotlin-coroutines-flows": "4adeee6",
+        "kotlin-testing": "4adeee6",
+        "android-clean-architecture": "4adeee6",
+        "python-patterns": "4adeee6",
+        "python-testing": "4adeee6",
+        "docker-patterns": "4adeee6",
+        "search-first": "4adeee6"
+      }
+    },
+    "heydamir/unslop": {
+      "license": "CC-BY-4.0",
+      "skills": {
+        "unslop": "8091f22"
+      }
+    },
+    "erkamyaman/unslop-anything": {
+      "license": "MIT",
+      "skills": {
+        "unslop-anything": "00c5d4e"
+      }
+    }
+  }
+}

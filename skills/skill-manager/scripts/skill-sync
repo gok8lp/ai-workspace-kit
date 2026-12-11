@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# skill-sync: link the vault's shared skills into every agent's global skill folder.
+#
+# Usage: skill-sync [--check]
+#   --check   only list missing, broken or indirect links; change nothing
+#
+# - Real folders (not symlinks) in a target are never touched.
+# - Indirect link (resolves to the vault skill through a chain): turned into a direct link.
+# - Broken link: renamed to <path>.broken-<date> (not deleted), then a correct link is made.
+# - Upstream brain skills (beyin*) only make sense in the vault; they are linked for Claude and
+#   Gemini only.
+#
+# Vault: $AI_KIT_VAULT, otherwise found from this script's place
+# (<vault>/.agents/skills/skill-manager/scripts/skill-sync).
+# Extra targets: SKILL_SYNC_TARGETS="dir1 dir2".
+set -euo pipefail
+
+script_dir=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+VAULT="${AI_KIT_VAULT:-$(cd "$script_dir/../../../.." && pwd)}"
+SOURCE="$VAULT/.agents/skills"
+TARGETS="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills $HOME/.codex/skills $HOME/.gemini/config/skills ${SKILL_SYNC_TARGETS:-}"
+
+check=0
+if [ "${1:-}" = "--check" ]; then
+  check=1
+fi
+
+missing=0
+broken=0
+indirect=0
+stamp=$(date +%Y%m%d-%H%M%S)
+
+skip_for_target() {
+  # Brain skills only go to Claude and Gemini (they can read the vault path).
+  local name=$1 target=$2
+  case "$name" in
+    beyin*) ;;
+    *) return 1 ;;
+  esac
+  case "$target" in
+    */.claude*/skills | */.gemini/config/skills) return 1 ;;
+  esac
+  return 0
+}
+
+if [ ! -d "$SOURCE" ]; then
+  echo "skill-sync: no skill folder at $SOURCE (set AI_KIT_VAULT)" >&2
+  exit 1
+fi
+
+for skill in "$SOURCE"/*/; do
+  name=$(basename "$skill")
+  [ -f "$skill/SKILL.md" ] || continue
+  for target in $TARGETS; do
+    if skip_for_target "$name" "$target"; then
+      continue
+    fi
+    # The agent is not installed on this machine.
+    [ -d "$(dirname "$target")" ] || continue
+    path="$target/$name"
+
+    if [ -L "$path" ] && [ ! -e "$path" ]; then
+      broken=$((broken + 1))
+      if [ "$check" -eq 1 ]; then
+        echo "broken: $path"
+        continue
+      fi
+      mv "$path" "$path.broken-$stamp"
+      echo "renamed broken link: $path.broken-$stamp"
+    elif [ -L "$path" ]; then
+      if [ "$(readlink "$path")" != "$SOURCE/$name" ] &&
+        [ "$(readlink -f "$path")" = "$(readlink -f "$SOURCE/$name")" ]; then
+        indirect=$((indirect + 1))
+        if [ "$check" -eq 1 ]; then
+          echo "indirect: $path"
+        else
+          ln -sfn "$SOURCE/$name" "$path"
+          echo "made direct: $path"
+        fi
+      fi
+      continue
+    elif [ -e "$path" ]; then
+      continue
+    fi
+
+    missing=$((missing + 1))
+    if [ "$check" -eq 1 ]; then
+      echo "missing: $path"
+    else
+      mkdir -p "$target"
+      ln -s "$SOURCE/$name" "$path"
+      echo "linked: $path"
+    fi
+  done
+done
+
+echo "total missing: $missing, broken: $broken, indirect: $indirect"

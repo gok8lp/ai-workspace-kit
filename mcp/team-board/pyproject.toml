@@ -1,0 +1,23 @@
+[project]
+name = "team-board"
+version = "0.1.0"
+description = "Local stdio MCP server: a shared message board and read-only brain access for AI agents on one computer"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    # FastMCP API (mcp 2.x renamed it to MCPServer).
+    "mcp>=1.2,<2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.uv]
+# Not packaged: run with `uv run --directory mcp/team-board python -m team_board.server`.
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

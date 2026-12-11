@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""ai-limits: read Claude, Codex and Gemini/Antigravity subscription usage with the CodexBar CLI.
+
+Usage:
+  ai-limits                 short summary for people
+  ai-limits --json          one line of JSON (for agents and status bars)
+  ai-limits --pick LEVEL    pick a model by quota (LEVEL: simple|medium|heavy|image|team)
+  ai-limits --refresh       ignore the 2 minute cache
+
+Needs the `codexbar` CLI (https://github.com/steipete/CodexBar). Without it, ai-limits prints the
+usage pages to check by hand and still gives a careful --pick answer.
+Result cache: ~/.local/state/ai-limits/state.json.
+Models per level: ~/.config/ai-workspace-kit/models.json (see DEFAULT_MODELS below for the shape).
+Providers: AI_LIMITS_PROVIDERS="claude,codex,antigravity" (default; drop the ones you do not use).
+No browser cookies are read: claude=oauth, codex=cli, antigravity=app.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+PROVIDERS = {  # key: (label, codexbar provider, source)
+    "claude": ("Claude", "claude", "oauth"),
+    "codex": ("Codex", "codex", "cli"),
+    "antigravity": ("Gemini", "antigravity", None),
+}
+USAGE_PAGES = {
+    "claude": "https://claude.ai/settings/usage (or /usage inside Claude Code)",
+    "codex": "https://chatgpt.com/codex/settings/usage (or /status inside codex)",
+    "antigravity": "Antigravity app -> Settings -> Usage / Plan",
+}
+DEFAULT_MODELS = {
+    "simple": {"claude": "claude haiku", "codex": "codex default-model effort=low", "antigravity": "gemini fast-model"},
+    "medium": {"claude": "claude sonnet", "codex": "codex default-model effort=medium", "antigravity": "gemini strong-model"},
+    "heavy": {"claude": "claude opus", "codex": "codex best-model effort=high", "antigravity": "gemini strongest-model"},
+    "image": {},
+}
+STATE = Path.home() / ".local/state/ai-limits/state.json"
+MODELS_FILE = Path.home() / ".config/ai-workspace-kit/models.json"
+CACHE_SECONDS = 120
+FULL = 80
+
+
+def enabled_providers():
+    raw = os.environ.get("AI_LIMITS_PROVIDERS", "claude,codex,antigravity")
+    return [p.strip() for p in raw.split(",") if p.strip() in PROVIDERS]
+
+
+def load_models():
+    models = {level: dict(values) for level, values in DEFAULT_MODELS.items()}
+    try:
+        custom = json.loads(MODELS_FILE.read_text(encoding="utf-8"))
+        for level, values in custom.items():
+            if isinstance(values, dict):
+                models.setdefault(level, {}).update(values)
+    except (OSError, ValueError):
+        pass
+    return models
+
+
+def window(raw, name):
+    if not raw:
+        return None
+    return {"name": name, "percent": round(float(raw.get("usedPercent") or 0)),
+            "resets": raw.get("resetsAt"), "minutes": raw.get("windowMinutes")}
+
+
+def antigravity_windows(extra):
+    """Antigravity mixes windows; keep the Gemini ones and the in-app Claude/GPT ones once each."""
+    names = {"Gemini 5-hour": "5 hour", "Gemini weekly": "weekly",
+             "Claude/GPT 5-hour": "in-app Claude/GPT 5 hour", "Claude/GPT weekly": "in-app Claude/GPT weekly"}
+    seen, windows = set(), []
+    for item in extra:
+        name = names.get(item.get("title", "?"), item.get("title", "?"))
+        parsed = window(item.get("window"), name)
+        if parsed and name not in seen:
+            seen.add(name)
+            windows.append(parsed)
+    return windows
+
+
+def read_provider(key):
+    label, provider, source = PROVIDERS[key]
+    result = {"key": key, "name": label, "error": None, "plan": None, "windows": []}
+    command = ["codexbar", "usage", "--provider", provider, "--format", "json", "--no-color"]
+    if source:
+        command += ["--source", source]
+    try:
+        output = subprocess.run(command, capture_output=True, text=True, timeout=60).stdout
+        data = json.loads(output)[0]
+    except Exception as exc:  # noqa: BLE001 - any failure is reported, not raised
+        result["error"] = f"could not read ({type(exc).__name__})"
+        return result
+    if data.get("error"):
+        result["error"] = data["error"].get("message", "error")
+        return result
+    usage = data.get("usage") or {}
+    result["plan"] = usage.get("loginMethod") or (usage.get("identity") or {}).get("loginMethod")
+    extra = usage.get("extraRateWindows") or []
+    if provider == "antigravity":
+        result["windows"] = antigravity_windows(extra)
+        return result
+    for field, name in (("primary", "5 hour"), ("secondary", "weekly")):
+        parsed = window(usage.get(field), name)
+        if parsed:
+            result["windows"].append(parsed)
+    for item in extra:
+        parsed = window(item.get("window"), item.get("title", "?"))
+        if parsed and parsed["percent"] > 0:
+            result["windows"].append(parsed)
+    return result
+
+
+def headline(provider):
+    """The value that counts: the 5 hour window, otherwise the highest use."""
+    windows = provider["windows"]
+    if not windows:
+        return None
+    five = [w for w in windows if w["name"] == "5 hour"] or [w for w in windows if w["minutes"] == 300]
+    return max(w["percent"] for w in (five or windows))
+
+
+def has_room(usage):
+    return usage is not None and usage < FULL
+
+
+def pick(state, level, models):
+    """Model suggestion. Output starts with the provider ('claude', 'codex', 'gemini') or 'none:'."""
+    usage = {p["key"]: p.get("headline") for p in state.get("providers", [])}
+    claude = usage.get("claude")
+    options = models.get(level, {})
+    if level == "team":
+        if claude is None:
+            return "leader=this session, sub-agents=codex/gemini; Claude sub-agents only for short jobs (limit unknown)"
+        if claude < 60:
+            return "leader=opus sub-agents=opus|sonnet"
+        if claude < 85:
+            return "leader=opus sub-agents=sonnet|haiku"
+        return "leader=sonnet sub-agents=haiku (Claude quota tight: move sub-agent work to codex/gemini)"
+    if level == "image":
+        for key in ("codex", "antigravity", "claude"):
+            if options.get(key) and has_room(usage.get(key)):
+                return options[key]
+        return "none: no image model configured or quota full; ask the user"
+    if level not in ("simple", "medium", "heavy"):
+        return "unknown level: simple|medium|heavy|image|team"
+    if level == "heavy":
+        order = ["claude", "antigravity", "codex"]
+    else:
+        # Prefer the one with more room between Claude and Codex, then Gemini.
+        pair = sorted(["claude", "codex"], key=lambda k: usage.get(k) if usage.get(k) is not None else 101)
+        order = pair + ["antigravity"]
+    for key in order:
+        if key in options and has_room(usage.get(key)):
+            return options[key]
+    return "none: every provider is above 80% or could not be read; ask the user or check the usage pages"
+
+
+def state_paths():
+    """Main path plus a private temp fallback for read-only sandboxes."""
+    paths = [STATE]
+    fallback = Path(tempfile.gettempdir()) / f"ai-limits-{os.getuid()}"
+    try:
+        fallback.mkdir(mode=0o700, exist_ok=True)
+        info = fallback.lstat()
+        if fallback.is_dir() and not fallback.is_symlink() and info.st_uid == os.getuid() and info.st_mode & 0o077 == 0:
+            paths.append(fallback / "state.json")
+    except OSError:
+        pass
+    return paths
+
+
+def read_cache(paths):
+    found = []
+    for path in paths:
+        try:
+            data = json.loads(path.read_text())
+            if isinstance(data.get("providers"), list):
+                found.append((path.stat().st_mtime, data))
+        except (OSError, ValueError, AttributeError):
+            pass
+    return max(found, key=lambda item: item[0]) if found else (0, {})
+
+
+def write_cache(paths, data):
+    for path in paths:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, temp = tempfile.mkstemp(prefix=".state-", dir=path.parent)
+            with os.fdopen(fd, "w") as handle:
+                json.dump(data, handle, ensure_ascii=False, indent=1)
+            os.replace(temp, path)
+            return
+        except OSError:
+            continue
+
+
+def read_live(previous):
+    state = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "providers": [read_provider(key) for key in enabled_providers()]}
+    old = {p["key"]: p for p in previous.get("providers", [])}
+    for index, provider in enumerate(state["providers"]):
+        before = old.get(provider["key"])
+        if provider["error"] and "rate limited" in provider["error"] and before and not before.get("error"):
+            state["providers"][index] = dict(before, note="rate limited: showing the last known value")
+    for provider in state["providers"]:
+        provider["headline"] = headline(provider)
+    return state
+
+
+def argument(name):
+    if name in sys.argv:
+        index = sys.argv.index(name)
+        return sys.argv[index + 1] if index + 1 < len(sys.argv) else ""
+    return None
+
+
+def print_unreadable(models):
+    level = argument("--pick")
+    if level is not None:
+        print(pick({"providers": []}, level, models) if level == "team" else
+              f"{models.get(level, {}).get('claude', 'claude sonnet')} (limits could not be read: check the usage pages)")
+        return
+    if not shutil.which("codexbar"):
+        print("codexbar CLI not found: install it from https://github.com/steipete/CodexBar to read limits.")
+    print("limits could not be read; check by hand:")
+    for key in enabled_providers():
+        print(f"  {PROVIDERS[key][0]}: {USAGE_PAGES[key]}")
+
+
+def show(state, models, age_minutes=None):
+    if not state.get("providers") or all(p.get("headline") is None for p in state["providers"]):
+        return print_unreadable(models)
+    if "--json" in sys.argv:
+        print(json.dumps(dict(state, cache_minutes=age_minutes) if age_minutes is not None else state,
+                         ensure_ascii=False))
+        return None
+    level = argument("--pick")
+    if level is not None:
+        print(pick(state, level, models))
+        return None
+    if age_minutes is not None:
+        print(f"(cache, {age_minutes} min old)")
+    for provider in state["providers"]:
+        if provider["error"]:
+            print(f"{provider['name']:7} ERROR: {provider['error']}")
+            print(f"{'':7} -> check by hand: {USAGE_PAGES.get(provider['key'], '?')}")
+            continue
+        parts = ", ".join(f"{w['name']} {w['percent']}%" for w in provider["windows"])
+        print(f"{provider['name']:7} [{provider['plan'] or '?'}] {parts}")
+    return None
+
+
+def main():
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__)
+        return 0
+    models = load_models()
+    if not shutil.which("codexbar"):
+        print_unreadable(models)
+        return 0
+    paths = state_paths()
+    mtime, previous = read_cache(paths)
+    if "--refresh" not in sys.argv and previous and 0 <= time.time() - mtime < CACHE_SECONDS:
+        show(previous, models)
+        return 0
+    state = read_live(previous)
+    if not any(p["headline"] is not None for p in state["providers"]) and previous:
+        show(previous, models, age_minutes=int((time.time() - mtime) // 60))
+        return 0
+    write_cache(paths, state)
+    show(state, models)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" font-family="system-ui, sans-serif" role="img" aria-label="Session workflow">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#5b6872"/></marker></defs>
+<rect width="1200" height="480" fill="#fafaf7"/>
+<text x="600" y="34" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2a33">Session workflow</text>
+<rect x="40" y="110" width="200" height="60" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="140.0" y="137.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Session start</text><text x="140.0" y="155.0" text-anchor="middle" font-size="12" fill="#5b6872">load memory, pick skills</text>
+<path d="M242,140 H267" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="270" y="110" width="200" height="60" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="370.0" y="137.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Work</text><text x="370.0" y="155.0" text-anchor="middle" font-size="12" fill="#5b6872">subagents if needed</text>
+<path d="M472,140 H497" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="500" y="110" width="200" height="60" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="600.0" y="137.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Backup</text><text x="600.0" y="155.0" text-anchor="middle" font-size="12" fill="#5b6872">copy before touching</text>
+<path d="M702,140 H727" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="730" y="110" width="200" height="60" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="830.0" y="137.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Change</text><text x="830.0" y="155.0" text-anchor="middle" font-size="12" fill="#5b6872">one small step</text>
+<path d="M932,140 H957" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="960" y="110" width="200" height="60" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="1060.0" y="137.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Verify</text><text x="1060.0" y="155.0" text-anchor="middle" font-size="12" fill="#5b6872">run the check</text>
+<rect x="730" y="240" width="200" height="60" rx="6" fill="#fff" stroke="#5b6872" stroke-width="1.5"/><text x="830.0" y="267.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Rollback</text><text x="830.0" y="285.0" text-anchor="middle" font-size="12" fill="#5b6872">restore the backup</text>
+<rect x="960" y="360" width="200" height="60" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="1060.0" y="387.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Report</text><text x="1060.0" y="405.0" text-anchor="middle" font-size="12" fill="#5b6872">required for every task</text>
+<rect x="730" y="360" width="200" height="60" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="830.0" y="387.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Receipt + session card</text><text x="830.0" y="405.0" text-anchor="middle" font-size="12" fill="#5b6872">saved to the vault</text>
+<rect x="500" y="360" width="200" height="60" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="600.0" y="387.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Next session</text><text x="600.0" y="405.0" text-anchor="middle" font-size="12" fill="#5b6872">memory is loaded again</text>
+<path d="M1010,172 V270 H933" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="1018" y="228" text-anchor="start" font-size="12" font-weight="400" fill="#1f2a33">fail</text>
+<path d="M1110,172 V357" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="1118" y="228" text-anchor="start" font-size="12" font-weight="400" fill="#1f2a33">pass</text>
+<path d="M830,238 V173" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="840" y="208" text-anchor="start" font-size="12" font-weight="400" fill="#5b6872">try a different method</text>
+<path d="M958,390 H933" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M728,390 H703" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M498,390 H140 V173" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="150" y="340" text-anchor="start" font-size="12" font-weight="400" fill="#5b6872">loop: the next session starts here</text>
+</svg>

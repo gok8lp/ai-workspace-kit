@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""brain-maintenance: list stale threads and tasks, unindexed reports and brain health.
+
+Only reads; writes one file: <vault>/knowledge/brain-maintenance.md.
+Usage: brain-maintenance [--dry-run] [--vault PATH] [--reports PATH] [--no-notify]
+Vault: --vault, $AI_KIT_VAULT, otherwise the vault this script lives in
+(<vault>/.agents/skills/brain-maintenance/scripts/brain-maintenance).
+Brain commands (triage, lint, doctor, audit) come from the upstream beyin.py; if it is missing,
+those parts are reported as "could not read".
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import date
+from pathlib import Path
+
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+CLOSED = {"done", "closed", "cancelled", "canceled", "tamam", "kapali", "kapalı"}
+OUTPUT = "knowledge/brain-maintenance.md"
+INDEX = "knowledge/reports-index.md"
+
+
+def default_vault():
+    env = os.environ.get("AI_KIT_VAULT")
+    return Path(env) if env else Path(__file__).resolve().parents[4]
+
+
+def to_date(text):
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def companion_dir(vault):
+    """The upstream companion folder (its name ends with 'Companion')."""
+    matches = sorted(p for p in vault.iterdir() if p.is_dir() and p.name.endswith("Companion"))
+    return matches[0] if matches else None
+
+
+def thread_sections(text):
+    parts = re.split(r"^### +", text, flags=re.M)[1:]
+    return [(p.split("\n", 1)[0].strip(), p) for p in parts]
+
+
+def stale_threads(vault, today, days=10):
+    companion = companion_dir(vault)
+    threads = companion / "Threads.md" if companion else None
+    if not threads or not threads.is_file():
+        return []
+    out = []
+    for title, body in thread_sections(threads.read_text(encoding="utf-8")):
+        dates = [d for d in map(to_date, DATE.findall(body)) if d]
+        if dates and (today - max(dates)).days > days:
+            out.append(f"{title}: last updated {max(dates)}. What is the status now, what is the next step?")
+    return out
+
+
+def front_matter_field(text, name):
+    match = re.search(rf'^\s*"?{name}"?\s*[:=]\s*"?([^",\n]+)', text, flags=re.M)
+    return match.group(1).strip() if match else None
+
+
+def task_info(path):
+    text = path.read_text(encoding="utf-8")
+    head = text.split("---")[1] if text.startswith("---") else ""
+    status = (front_matter_field(head, "status") or "").lower()
+    heading = re.search(r"^# +(.+)$", text, flags=re.M)
+    title = front_matter_field(head, "title") or (heading.group(1).strip() if heading else path.stem)
+    return title, status
+
+
+def stale_tasks(vault, days=14):
+    out = []
+    for path in sorted((vault / "tasks").glob("*.md")):
+        title, status = task_info(path)
+        age_days = (time.time() - path.stat().st_mtime) / 86400
+        if status not in CLOSED and age_days > days:
+            out.append(f"{title}: still valid, or done?")
+    return out
+
+
+def unindexed_reports(reports, vault):
+    index = vault / INDEX
+    text = index.read_text(encoding="utf-8") if index.exists() else ""
+    if not reports.is_dir():
+        return []
+    return [p.name for p in sorted(reports.glob("*.md")) if p.name not in text]
+
+
+def run_brain(vault, command):
+    script = vault / "beyin.py"
+    if not script.is_file():
+        return None
+    try:
+        result = subprocess.run([sys.executable, str(script), "--vault", str(vault), "--json", command],
+                                capture_output=True, text=True, timeout=120, check=True)
+        return json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def split_broken(vault, lint):
+    real, false_alarm = [], 0
+    for link in lint.get("broken_links") or []:
+        target = link["target"]
+        if target.startswith("receipts/") and (vault / target).exists():
+            false_alarm += 1
+        elif link["source"].startswith("raw/"):
+            false_alarm += 1  # raw/ is a read-only copy; its relative links do not resolve in the vault
+        else:
+            real.append(link)
+    return real, false_alarm
+
+
+def triage_questions(triage):
+    out = []
+    for key in ("stale_tasks", "undated_tasks"):
+        for task in section(triage, "tasks").get(key) or []:
+            title = (task.get("title") or task.get("path")) if isinstance(task, dict) else task
+            out.append(f"{title}: still valid, or done?")
+    return out
+
+
+def section(data, key):
+    """data[key] when it is a dict or list, otherwise an empty dict (brain JSON fields may be null)."""
+    value = (data or {}).get(key) if isinstance(data, dict) else None
+    return value if isinstance(value, (dict, list)) else {}
+
+
+def doctor_items(doctor, audit):
+    """Agent jobs and health lines from the doctor and audit output."""
+    jobs, health = [], []
+    if not doctor:
+        return jobs, ["- doctor: could not read"]
+    if doctor.get("hook-error.json"):
+        jobs.append("Hook error: see hook-error.json in the `beyin.py doctor` output")
+    if section(doctor, "hook_paths").get("status") not in (None, "ok"):
+        jobs.append("Hook paths are stale: run `beyin.py hook-reconcile`")
+    for key in ("skill_conflicts", "instruction_conflicts"):
+        if doctor.get(key):
+            jobs.append(f"{key}: {len(doctor[key])} conflicts, see the doctor output")
+    updates = section(doctor, "updates")
+    if updates.get("status") == "available":
+        jobs.append(f"Brain update available: {updates.get('current_version')} -> {updates.get('version')} "
+                    "(re-run the kit's install.sh)")
+    for dead in section(doctor, "instruction_references").get("dead") or []:
+        if not dead["target"].startswith("TODO"):
+            jobs.append(f"Dead instruction link: {dead['file']}:{dead['line']} -> {dead['target']}")
+    coverage = section(section(doctor, "receipt_coverage"), "last_7d")
+    if coverage:
+        real = coverage.get("missing", 0) - coverage.get("missing_no_observed_edit", 0)
+        health.append(f"- Receipts (7 days): {round(coverage.get('ratio', 0) * 100)}% coverage, "
+                      f"sessions that changed files without a receipt: {real}")
+        if real >= 5:
+            jobs.append(f"{real} sessions in the last 7 days changed files without a receipt; remind the end rule")
+    for finding in section(audit, "findings") or []:
+        if finding.get("severity") == "warning":
+            jobs.append(f"Possible duplicate notes: {finding['older_note']} and {finding['newer_note']} "
+                        f"({round(finding['overlap'] * 100)}%)")
+    return jobs, health
+
+
+def build(vault, today, reports):
+    triage, lint = run_brain(vault, "triage"), run_brain(vault, "lint")
+    doctor_jobs, doctor_health = doctor_items(run_brain(vault, "doctor"), run_brain(vault, "audit"))
+    questions = stale_threads(vault, today) + stale_tasks(vault)
+    if triage:
+        questions += triage_questions(triage)
+    questions = list(dict.fromkeys(questions))
+    jobs = [f"Report missing from the index: `{name}`" for name in unindexed_reports(reports, vault)]
+    health = []
+    if lint:
+        real, false_alarm = split_broken(vault, lint)
+        jobs += [f"Real broken link: {b['source']} -> {b['target']}" for b in real]
+        health += [f"- Orphan notes: {lint.get('orphan_count', '?')}",
+                   f"- Broken links: {lint.get('broken_links_count', '?')} (real {len(real)}, "
+                   f"false alarm or read-only copy {false_alarm})"]
+    else:
+        health.append("- lint: could not read")
+    if triage:
+        count = section(triage, "inbox").get("count") or 0
+        health.append(f"- Inbox: {count}")
+        if count >= 10:
+            jobs.append(f"The inbox has {count} notes, sort them")
+    else:
+        health.append("- triage: could not read")
+    jobs += doctor_jobs
+    health += doctor_health
+    return render(today, questions, jobs, health), len(questions), len(jobs)
+
+
+def render(today, questions, jobs, health):
+    question_lines = [f"{i}. {q}" for i, q in enumerate(questions, 1)] or ["No questions"]
+    job_lines = [f"- {j}" for j in jobs] or ["No jobs"]
+    lines = ["---", "type: brain-maintenance", "generated: true", f"updated: {today}", "---", "",
+             "# Brain maintenance", "", "This file is rewritten by brain-maintenance.", "",
+             "## Questions for the user", *question_lines, "", "## Agent jobs", *job_lines, "",
+             "## Health", *health, ""]
+    return "\n".join(lines)
+
+
+def write_atomic(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.replace(temp, path)
+
+
+def notify(questions, jobs):
+    """Desktop notice on Linux (notify-send) or macOS (osascript); silent if neither exists."""
+    message = f"{questions} questions, {jobs} agent jobs. In an AI session: do brain maintenance"
+    if shutil.which("notify-send"):
+        command = ["notify-send", "Brain maintenance", message]
+    elif shutil.which("osascript"):
+        command = ["osascript", "-e", f'display notification "{message}" with title "Brain maintenance"']
+    else:
+        return
+    try:
+        subprocess.run(command, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--dry-run", action="store_true", help="print the list, write nothing")
+    parser.add_argument("--vault", type=Path, default=None)
+    parser.add_argument("--reports", type=Path, default=None, help="default: <vault>/reports")
+    parser.add_argument("--no-notify", action="store_true")
+    args = parser.parse_args()
+    vault = (args.vault or default_vault()).resolve()
+    if not vault.is_dir():
+        parser.error(f"vault not found: {vault}")
+    reports = args.reports or vault / "reports"
+    text, questions, jobs = build(vault, date.today(), reports)
+    if args.dry_run:
+        print(text)
+        return 0
+    write_atomic(vault / OUTPUT, text)
+    print(f"wrote {vault / OUTPUT}: {questions} questions, {jobs} agent jobs")
+    if (questions or jobs) and not args.no_notify:
+        notify(questions, jobs)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

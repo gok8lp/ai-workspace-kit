@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" font-family="system-ui, sans-serif" role="img" aria-label="AI workspace kit: architecture">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,1 L10,5 L0,9 z" fill="#5b6872"/></marker></defs>
+<rect width="1200" height="760" fill="#fafaf7"/>
+<text x="600" y="34" text-anchor="middle" font-size="18" font-weight="600" fill="#1f2a33">AI workspace kit: architecture</text>
+<rect x="185" y="56" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
+<text x="30" y="105.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">You</text>
+<rect x="475.0" y="72" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="600.0" y="97.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">You</text><text x="600.0" y="115.0" text-anchor="middle" font-size="12" fill="#5b6872">talk, ask, approve</text>
+<path d="M600,146 V171" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="185" y="174" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
+<text x="30" y="223.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">AI clients</text>
+<rect x="185.0" y="190" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="310.0" y="215.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Claude Code</text><text x="310.0" y="233.0" text-anchor="middle" font-size="12" fill="#5b6872">if installed</text>
+<rect x="475.0" y="190" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="600.0" y="215.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Codex CLI</text><text x="600.0" y="233.0" text-anchor="middle" font-size="12" fill="#5b6872">if installed</text>
+<rect x="765.0" y="190" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="890.0" y="215.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Gemini CLI</text><text x="890.0" y="233.0" text-anchor="middle" font-size="12" fill="#5b6872">if installed</text>
+<path d="M600,264 V289" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="185" y="292" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
+<text x="30" y="341.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">Hooks</text>
+<rect x="185.0" y="308" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="310.0" y="333.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Skill router</text><text x="310.0" y="351.0" text-anchor="middle" font-size="12" fill="#5b6872">suggests a skill per request</text>
+<rect x="475.0" y="308" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="600.0" y="333.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Leader guard</text><text x="600.0" y="351.0" text-anchor="middle" font-size="12" fill="#5b6872">blocks leader edits, delegate</text>
+<rect x="765.0" y="308" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="890.0" y="333.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Brain bridge</text><text x="890.0" y="351.0" text-anchor="middle" font-size="12" fill="#5b6872">links sessions to the vault</text>
+<path d="M600,382 V407" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="185" y="410" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
+<text x="30" y="459.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">Capabilities</text>
+<rect x="185.0" y="426" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="310.0" y="451.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Skills</text><text x="310.0" y="469.0" text-anchor="middle" font-size="12" fill="#5b6872">own + third-party (downloaded)</text>
+<rect x="475.0" y="426" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="600.0" y="451.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">MCP servers</text><text x="600.0" y="469.0" text-anchor="middle" font-size="12" fill="#5b6872">context7, team-board (SQLite)</text>
+<rect x="765.0" y="426" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="890.0" y="451.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">CLI tools</text><text x="890.0" y="469.0" text-anchor="middle" font-size="12" fill="#5b6872">brain-search, skill-sync, ai-limits</text>
+<path d="M600,500 V525" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="185" y="528" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
+<text x="30" y="577.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">Second-brain vault</text>
+<rect x="195.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="285.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">companion</text><text x="285.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">personal notes</text>
+<rect x="405.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="495.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">knowledge</text><text x="495.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">durable notes</text>
+<rect x="615.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="705.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">reports</text><text x="705.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">one per finished task</text>
+<rect x="825.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="915.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">receipts</text><text x="915.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">proof of finished work</text>
+<path d="M600,618 V643" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="185" y="646" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
+<text x="30" y="695.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">Git sync</text>
+<rect x="475.0" y="662" width="250" height="56" rx="6" fill="#fff" stroke="#5b6872" stroke-width="1.5" stroke-dasharray="6 4"/><text x="600.0" y="687.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Git sync (optional)</text><text x="600.0" y="705.0" text-anchor="middle" font-size="12" fill="#5b6872">your own remote repository</text>
+</svg>

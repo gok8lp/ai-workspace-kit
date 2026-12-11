@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- macOS launchd agent. Install:
+       cp io.github.ai-workspace-kit.context-guard.plist ~/Library/LaunchAgents/
+       (replace /Users/YOU and /path/to/your/vault below first)
+       launchctl load ~/Library/LaunchAgents/io.github.ai-workspace-kit.context-guard.plist
+     Runs every Sunday at 09:30; launchd catches up after sleep. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>io.github.ai-workspace-kit.context-guard</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>/Users/YOU/.local/share/context-guard/schedulers/context-guard-weekly.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>CONTEXT_GUARD_VAULT</key>
+    <string>/path/to/your/vault</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>0</integer>
+    <key>Hour</key>
+    <integer>9</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/tmp/context-guard.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/context-guard.log</string>
+</dict>
+</plist>

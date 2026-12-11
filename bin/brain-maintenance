@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# brain-maintenance: list stale brain notes and health (runs the vault copy of the skill script).
+set -euo pipefail
+bin_dir=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# shellcheck source=bin/kit-vault.sh
+. "$bin_dir/kit-vault.sh"
+exec python3 "$VAULT/.agents/skills/brain-maintenance/scripts/brain-maintenance" "$@"

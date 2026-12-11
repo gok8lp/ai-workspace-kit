@@ -1,0 +1,10 @@
+[Unit]
+Description=Run context-guard every Sunday
+
+[Timer]
+OnCalendar=Sun *-*-* 09:30
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

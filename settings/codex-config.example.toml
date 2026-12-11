@@ -1,0 +1,12 @@
+# Part to add to ~/.codex/config.toml (install.sh does not edit this file; copy it by hand).
+# Replace __KIT__ with the folder where you cloned ai-workspace-kit and __VAULT__ with your vault.
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+[mcp_servers.team-board]
+command = "uv"
+args = ["run", "--quiet", "--directory", "__KIT__/mcp/team-board", "python", "-m", "team_board.server", "--who", "codex", "--vault", "__VAULT__"]
+
+# Codex runs hooks from ~/.codex/hooks.json (see codex-hooks.example.json). The first time,
+# open `codex` in a terminal and approve the hooks when it asks.

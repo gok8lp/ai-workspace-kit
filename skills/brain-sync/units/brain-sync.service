@@ -1,0 +1,10 @@
+[Unit]
+Description=brain-sync (commit, pull --rebase, push)
+
+[Service]
+Type=oneshot
+ExecStart=@PYTHON@ @VAULT@/.agents/skills/brain-sync/scripts/sync.py
+TimeoutStartSec=120
+MemoryMax=64M
+Nice=19
+IOSchedulingClass=idle

@@ -1,0 +1,11 @@
+[Unit]
+Description=brain-sync check (remote, age, unpushed commits, memory link)
+
+[Service]
+Type=oneshot
+ExecStart=@PYTHON@ @VAULT@/.agents/skills/brain-sync/scripts/check.py --notify --short
+SuccessExitStatus=1
+TimeoutStartSec=120
+MemoryMax=64M
+Nice=19
+IOSchedulingClass=idle

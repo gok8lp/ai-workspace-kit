@@ -26,8 +26,9 @@ Beyni Guncelle.*
 .opencode/plugins/beyin-v3.js
 .omp/hooks/pre/beyin-v3.ts
 .pi/extensions/beyin-v3.ts
-.claude/hermes-plugin/
-.claude/hermes-compat/
+# upstream's agent plugin and its compatibility patches
+.claude/*-plugin/
+.claude/*-compat/
 # Local locks, write queues and byte backups of the note writers on this device.
 **/.beyin-compact.lock
 .beyin-note-write/

@@ -134,6 +134,7 @@ import sys
 path = sys.argv[1]
 text = open(path, encoding="utf-8").read()
 text = re.sub(r"\n?<!-- ai-workspace-kit:start -->.*?<!-- ai-workspace-kit:end -->\n?", "\n", text, flags=re.S)
+text = re.sub(r"\n?# ai-workspace-kit:start.*?# ai-workspace-kit:end\n?", "\n", text, flags=re.S)  # vault .gitignore
 open(path, "w", encoding="utf-8").write(text.strip("\n") + ("\n" if text.strip() else ""))
 PY
 }
@@ -150,8 +151,8 @@ hook_example_for() {
 remove_pointer_blocks() {
   say "== pointer blocks"
   local file
-  for file in "$CLAUDE_DIR/CLAUDE.md" "$HOME/.codex/AGENTS.md" "$HOME/.gemini/GEMINI.md"; do
-    if [ ! -f "$file" ] || ! grep -qF "<!-- ai-workspace-kit:start -->" "$file"; then
+  for file in "$CLAUDE_DIR/CLAUDE.md" "$HOME/.codex/AGENTS.md" "$HOME/.gemini/GEMINI.md" ${vault:+"$vault/.gitignore"}; do
+    if [ ! -f "$file" ] || ! grep -qF "ai-workspace-kit:start" "$file"; then
       continue
     fi
     backup "$file"
@@ -231,7 +232,7 @@ remove_created_files() {
       [ -n "$scratch" ] || scratch=$(mktemp -d)
       probe="$scratch/$(basename "$path")"
       cp "$path" "$probe"
-      if grep -qF "<!-- ai-workspace-kit:start -->" "$probe"; then
+      if grep -qF "ai-workspace-kit:start" "$probe"; then
         strip_pointer_block "$probe"
       fi
       if [ -n "$vault" ] && example=$(hook_example_for "$path"); then

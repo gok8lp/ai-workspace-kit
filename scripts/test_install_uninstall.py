@@ -39,6 +39,8 @@ class InstallUninstallTest(unittest.TestCase):
         self.assertIn(f"created: {self.vault}/knowledge/", first)
         for template in (KIT / "templates" / "knowledge").glob("*.md"):
             self.assertIn(f"created: {self.vault}/knowledge/{template.name}", first)
+        # Device files of the brain never travel through git.
+        self.assertIn(".beyin-runtime.json", (self.vault / ".gitignore").read_text())
         # Kit skills (also brain-free ones) reach the custom Claude folder.
         self.assertTrue((self.claude / "skills" / "skill-manager").is_symlink())
 
@@ -59,6 +61,7 @@ class InstallUninstallTest(unittest.TestCase):
         self.assertFalse((self.claude / "CLAUDE.md").exists())
         self.assertFalse((self.claude / "settings.json").exists())
         self.assertTrue((self.vault / "knowledge").is_dir())  # the vault stays
+        self.assertFalse((self.vault / ".gitignore").exists())  # created by the kit, only the kit's part
 
     def test_user_content_is_kept(self):
         (self.claude / "CLAUDE.md").write_text("my own rules\n", encoding="utf-8")

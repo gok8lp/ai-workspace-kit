@@ -1,0 +1,38 @@
+# ai-workspace-kit:start (device files stay on their device; upstream docs/v3/MULTI-MACHINE.md)
+# Each device installs and updates the brain itself.
+.beyin-runtime.json
+.beyin-version
+beyin.py
+Beyni Güncelle.*
+Beyni Guncelle.*
+.claude/settings.local.json
+.claude/scripts/
+.claude/skills/beyin/
+.claude/skills/beyin-doktor/
+.claude/skills/beyin-guncelle/
+.claude/skills/beyin-kontrol/
+.agents/hooks.json
+.agents/skills/beyin/
+.agents/skills/beyin-doktor/
+.agents/skills/beyin-guncelle/
+.agents/skills/beyin-kontrol/
+.codex/config.toml
+.codex/hooks.json
+.kiro/hooks/beyin-v3.json
+.kiro/skills/beyin/
+.kiro/skills/beyin-doktor/
+.kiro/skills/beyin-guncelle/
+.kiro/skills/beyin-kontrol/
+.opencode/plugins/beyin-v3.js
+.omp/hooks/pre/beyin-v3.ts
+# Local locks, write queues and byte backups of the note writers on this device.
+**/.beyin-compact.lock
+.beyin-note-write/
+# Editor and Python leftovers.
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+__pycache__/
+*.tmp
+.env
+# ai-workspace-kit:end

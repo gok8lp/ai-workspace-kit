@@ -171,6 +171,15 @@ class BrainSyncTest(unittest.TestCase):
         self.assertEqual(self.run_script("sync.py").returncode, 0)
         self.assertTrue((self.vault / "refreshed").exists())
 
+    def test_commit_failure_is_not_silent(self):
+        (self.vault / "note.md").write_text("changed\n")
+        git(self.vault, "config", "user.useConfigOnly", "true")
+        git(self.vault, "config", "--unset", "user.email")
+        self.env.update(GIT_CONFIG_GLOBAL=str(self.base / "none"), EMAIL="")
+        result = self.run_script("sync.py")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("user.name", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

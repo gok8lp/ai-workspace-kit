@@ -46,10 +46,16 @@ def abort_unfinished():
 
 
 def commit_local():
+    """False when there were changes but git could not commit them (most often: no user.name/email)."""
     _, dirty = git("status", "--porcelain")
-    if dirty:
-        git("add", "-A")
-        git("commit", "-q", "-m", f"brain-sync ({label()}): {time.strftime('%F %T')}")
+    if not dirty:
+        return True
+    git("add", "-A")
+    code, _ = git("commit", "-q", "-m", f"brain-sync ({label()}): {time.strftime('%F %T')}")
+    if code:
+        log("ERROR: commit failed; is git user.name and user.email set on this device?")
+        return False
+    return True
 
 
 def copy_name(path, stamp):

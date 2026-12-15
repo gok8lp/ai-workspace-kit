@@ -339,6 +339,33 @@ install_vault_skeleton() {
   done
 }
 
+# Device files (brain runtime, hooks, locks, caches) must not travel through git: a runtime file from
+# another device points to that device's state folder. Adds the kit block once; untracks what it lists.
+install_vault_gitignore() {
+  step "vault .gitignore (device files stay on their device)"
+  local file="$vault/.gitignore" start="# ai-workspace-kit:start"
+  if [ -f "$file" ] && grep -qF "$start" "$file"; then
+    say "unchanged: $file"
+  elif [ "$dry_run" -eq 1 ]; then
+    say "[dry-run] add device-file block to $file"
+    return 0
+  else
+    backup "$file"
+    track_new "$file"
+    if [ -s "$file" ]; then printf '\n' >>"$file"; fi
+    cat "$KIT/templates/vault-gitignore" >>"$file"
+    say "added device-file block: $file"
+  fi
+  if [ "$dry_run" -eq 0 ] && git -C "$vault" rev-parse --git-dir >/dev/null 2>&1; then
+    local tracked
+    tracked=$(git -C "$vault" ls-files -ci --exclude-standard -z | tr '\0' '\n')
+    if [ -n "$tracked" ]; then
+      printf '%s\n' "$tracked" | git -C "$vault" rm -q --cached --pathspec-from-file=- 
+      say "untracked $(printf '%s\n' "$tracked" | wc -l) device file(s); they stay on disk, the next sync commits the change"
+    fi
+  fi
+}
+
 install_workspace_templates() {
   step "workspace rules ($lang)"
   local source_dir="$KIT/templates"
@@ -737,6 +764,7 @@ main() {
   check_requirements
   install_brain
   install_vault_skeleton
+  install_vault_gitignore
   install_workspace_templates
   install_own_skills
   install_third_party_skills

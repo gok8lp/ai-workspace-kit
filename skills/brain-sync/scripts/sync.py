@@ -33,7 +33,9 @@ def refresh_index():
 
 def sync(remote, branch):
     reconcile.abort_unfinished()
-    reconcile.commit_local()
+    if not reconcile.commit_local():
+        print("commit failed: set git user.name and user.email (see sync.log)")
+        return 1
     before = head()
     for attempt in range(1, PUSH_TRIES + 1):
         code, _ = git("fetch", "-q", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", timeout=90)

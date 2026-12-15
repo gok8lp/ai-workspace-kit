@@ -42,6 +42,16 @@ def unfinished_operation():
     return (not found), ("clean" if not found else "unfinished: " + ", ".join(found))
 
 
+def conflict_copies():
+    """Conflict copies left by sync.py wait for a person: compare, keep what matters, delete the copy."""
+    _, output = git("ls-files", "-z")
+    copies = [name for name in output.split("\0") if ".conflict-" in name.rsplit("/", 1)[-1]]
+    if not copies:
+        return True, "none"
+    more = f" (+{len(copies) - 3} more)" if len(copies) > 3 else ""
+    return False, f"{len(copies)} to review: " + ", ".join(copies[:3]) + more
+
+
 def in_sync(remote, branch):
     """Is local HEAD equal to the remote? Any unpushed commits or uncommitted files?"""
     code1, ahead = git("rev-list", "--count", f"refs/remotes/{remote}/{branch}..HEAD")

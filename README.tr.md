@@ -154,6 +154,8 @@ Beyin aracı MIT lisanslı upstream proje [avenoxai/avenoxbeyin](https://github.
 
 `context-guard` companion klasörünü adındaki `Companion` kelimesinden bulur ve hem `Rules.md` hem `Kurallar.md` adını kabul eder. Kit'in kendi notları ve skill'leri İngilizcedir; `--lang tr` Türkçe çalışma alanı şablonlarını verir.
 
+İsteğe bağlı ek: [layered-agent-memory](https://github.com/gok8lp/layered-agent-memory) beynin üstüne puanlı, katmanlı bir hafıza koyar (puana göre açılış, bağlam bekçisi, gece uyku geçişi). Ayrı kurulur.
+
 Ayrıntı: [docs/brain.md](docs/brain.md) (İngilizce).
 
 ## Skill'ler ve skill yönlendirici
@@ -274,7 +276,7 @@ bash <vault>/.agents/skills/brain-sync/scripts/setup-device.sh <uzak-url> <vault
 python3 <vault>/.agents/skills/brain-sync/scripts/check.py --short                    # durum
 ```
 
-2 dakikada bir commit atar, rebase ile çeker ve gönderir; asla zorla göndermez (force-push yok) ve 15 dakikada bir denetler. Zamanlayıcılar saate göre çalışır, oturum geç açılsa da durmaz; denetim, sonraki çalışması olmayan zamanlayıcıyı sorun olarak bildirir. Claude Code hafıza klasörünü de cihazlar arasında paylaşabilir.
+2 dakikada bir commit atar, rebase ile çeker ve gönderir, 15 dakikada bir denetler. Asla zorla göndermez (force-push yok) ve takılmaz: çakışmada diğer cihazın sürümü kalır, seninki yanına `*.conflict-*` kopyası olarak saklanır ve gözden geçirmen için bildirilir; başka cihazda yazılan not geldiği anda aranabilir. Zamanlayıcılar saate göre çalışır, oturum geç açılsa da durmaz; denetim, sonraki çalışması olmayan zamanlayıcıyı sorun olarak bildirir. Claude Code hafıza klasörünü de cihazlar arasında paylaşabilir.
 
 ## Kurulum seçenekleri, güncelleme, kaldırma
 

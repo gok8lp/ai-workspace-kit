@@ -96,5 +96,81 @@ class BrainSyncTest(unittest.TestCase):
         self.assertEqual(len(list(target.glob("a.device-*.md"))), 1)
 
 
+    # --- Two devices on one remote (ported from the 2026-12-14 hard test) ---
+
+    def other_device(self):
+        """A second clone of the remote, like a laptop next to a server."""
+        other = self.base / "other"
+        subprocess.run(["git", "clone", "-q", str(self.remote), str(other)], check=True)
+        git(other, "config", "user.email", "test@example.invalid")
+        git(other, "config", "user.name", "other")
+        return other
+
+    def push_from(self, clone, name, text):
+        (clone / name).write_text(text, encoding="utf-8")
+        git(clone, "add", "-A")
+        git(clone, "commit", "-q", "-m", "other device")
+        git(clone, "push", "-q", "origin", "main")
+
+    def test_same_line_conflict_keeps_both_and_does_not_block(self):
+        other = self.other_device()
+        self.push_from(other, "note.md", "remote\n")
+        (self.vault / "note.md").write_text("local\n")
+        result = self.run_script("sync.py")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.vault / ".git" / "rebase-merge").exists())
+        self.assertEqual(git(self.remote, "show", "main:note.md"), "remote\n")
+        copies = [n for n in git(self.remote, "ls-tree", "--name-only", "main").split() if ".conflict-" in n]
+        self.assertEqual(len(copies), 1, copies)
+        self.assertEqual(git(self.remote, "show", f"main:{copies[0]}"), "local\n")
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("conflicts: 1 to review", " ".join(out["problems"]))
+
+    def test_different_lines_both_survive(self):
+        (self.vault / "note.md").write_text("a\nb\nc\nd\ne\n")
+        self.assertEqual(self.run_script("sync.py").returncode, 0)
+        other = self.other_device()
+        self.push_from(other, "note.md", "A\nb\nc\nd\ne\n")
+        (self.vault / "note.md").write_text("a\nb\nc\nd\nE\n")
+        self.assertEqual(self.run_script("sync.py").returncode, 0)
+        self.assertEqual(git(self.remote, "show", "main:note.md"), "A\nb\nc\nd\nE\n")
+
+    def test_unfinished_rebase_is_cleared(self):
+        other = self.other_device()
+        self.push_from(other, "note.md", "remote\n")
+        (self.vault / "note.md").write_text("local\n")
+        git(self.vault, "commit", "-qam", "local")
+        git(self.vault, "fetch", "-q", "origin")
+        subprocess.run(["git", "-C", str(self.vault), "rebase", "origin/main"], capture_output=True)
+        self.assertTrue((self.vault / ".git" / "rebase-merge").exists())  # stuck, like after a crash
+        result = self.run_script("sync.py")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.vault / ".git" / "rebase-merge").exists())
+        problems = " ".join(self.check()[1]["problems"])
+        self.assertNotIn("unfinished", problems)
+        self.assertIn("conflicts: 1 to review", problems)
+        self.assertEqual(git(self.vault, "rev-parse", "HEAD"), git(self.remote, "rev-parse", "main"))
+
+    def test_unicode_name_and_delete_travel(self):
+        name = "Çığ şölen 🔮 not.md"
+        (self.vault / name).write_text("x\n", encoding="utf-8")
+        self.assertEqual(self.run_script("sync.py").returncode, 0)
+        self.assertIn(name, git(self.remote, "-c", "core.quotepath=off", "ls-tree", "--name-only", "main"))
+        (self.vault / name).unlink()
+        self.assertEqual(self.run_script("sync.py").returncode, 0)
+        self.assertNotIn(name, git(self.remote, "-c", "core.quotepath=off", "ls-tree", "--name-only", "main"))
+
+    def test_index_is_refreshed_when_commits_arrive(self):
+        (self.vault / "beyin.py").write_text(
+            "import pathlib, sys\npathlib.Path(sys.argv[2], 'refreshed').write_text('1')\n")
+        (self.vault / ".gitignore").write_text("refreshed\n")
+        self.assertEqual(self.run_script("sync.py").returncode, 0)
+        self.assertFalse((self.vault / "refreshed").exists())  # nothing new arrived
+        self.push_from(self.other_device(), "new.md", "new\n")
+        self.assertEqual(self.run_script("sync.py").returncode, 0)
+        self.assertTrue((self.vault / "refreshed").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

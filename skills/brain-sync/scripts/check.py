@@ -37,6 +37,7 @@ def run_checks(fake_age=None):
         if access[0]:
             results["sync"] = checks.in_sync(remote, branch)
     results["operation"] = checks.unfinished_operation()
+    results["conflicts"] = checks.conflict_copies()
     results["memory"] = checks.memory_link()
     results["timers"] = checks.dead_timers()
     if results.get("sync", (False,))[0] and results["remote"][0]:

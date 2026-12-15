@@ -154,6 +154,8 @@ The brain tool comes from the MIT-licensed upstream project [avenoxai/avenoxbeyi
 
 `context-guard` finds the companion folder by the word `Companion` in its name and accepts both `Rules.md` and `Kurallar.md`. The kit's own notes, skills and docs are in English (`--lang tr` gives Turkish workspace templates).
 
+Optional add-on: [layered-agent-memory](https://github.com/gok8lp/layered-agent-memory) puts a scored, layered memory on top of the brain (opening by score, a context guard, a nightly sleep pass). It is a separate install.
+
 More: [docs/brain.md](docs/brain.md).
 
 ## Skills and the skill router
@@ -274,7 +276,7 @@ bash <vault>/.agents/skills/brain-sync/scripts/setup-device.sh <remote-url> <vau
 python3 <vault>/.agents/skills/brain-sync/scripts/check.py --short                    # health
 ```
 
-It commits, pulls with rebase and pushes every 2 minutes, never force-pushes, and checks every 15 minutes. The timers follow the clock, so a late login does not stop them, and the check reports a timer that has no next run. It can also share the Claude Code memory folder between devices.
+It commits, rebases and pushes every 2 minutes and checks every 15 minutes. It never force-pushes and never blocks: on a conflict the other device's version stays and yours is kept next to it as a `*.conflict-*` copy for you to review, and a note written on another device is searchable right after it arrives. The timers follow the clock, so a late login does not stop them, and the check reports a timer that has no next run. It can also share the Claude Code memory folder between devices.
 
 ## Install options, update, uninstall
 

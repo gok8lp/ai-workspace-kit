@@ -80,4 +80,4 @@ If the `team-board` MCP is installed, a command-line sub-agent can leave its ans
 6. **Cost:** avoid needless calls; give short, focused context instead of long prompts.
 
 ## Brain search
-`brain-search "<topic>"` searches the brain vault (`scripts/brain-search`). It tries `beyin.py context` first and falls back to a plain text search, so it also works in read-only sandboxes.
+`brain-search "<topic>"` searches the brain vault (`scripts/brain-search`). It is a plain text search over the notes, so it also works in read-only sandboxes. When `hafiza` (layered-agent-memory) is installed, its sourced facts for the topic are added below.

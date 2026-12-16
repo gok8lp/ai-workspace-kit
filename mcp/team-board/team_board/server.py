@@ -61,7 +61,7 @@ def build_server(identity, db_path, vault_path):
 
     @server.tool()
     def brain_search(query: str, limit: int = 5) -> dict:
-        """Search the brain vault (beyin.py context, or a plain text search as fallback)."""
+        """Search the brain vault (plain text search; sourced facts from hafiza when it is installed)."""
         if not vault_path:
             raise ValueError("no vault configured (start the server with --vault or set AI_KIT_VAULT)")
         return vault.search(vault_path, query, max(1, min(int(limit), 20)))
@@ -69,7 +69,7 @@ def build_server(identity, db_path, vault_path):
     @server.tool()
     def read_note(path: str) -> str:
         """Read a vault note by vault-relative path, e.g. knowledge/decisions.md. Closed: paths outside
-        the vault, .claude, .git, _archive, receipts, and notes marked private."""
+        the vault, .claude, .git, _archive, claude-memory, and notes marked private."""
         if not vault_path:
             raise ValueError("no vault configured (start the server with --vault or set AI_KIT_VAULT)")
         return vault.read_note(vault_path, path)

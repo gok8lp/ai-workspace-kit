@@ -1,18 +1,18 @@
 """Read-only access to the brain vault for the team board (stdlib only).
 
 - read_note(vault, path): a vault-relative Markdown note. Paths that leave the vault, hidden or
-  closed folders (.claude, .git, _archive, _arsiv, receipts) and notes marked
+  closed folders (.claude, .git, _archive, _arsiv, claude-memory) and notes marked
   `remote_allowed: false` or `visibility: private` are refused.
-- search(vault, query): tries `beyin.py context` in the vault, falls back to a plain text search.
+- search(vault, query): a plain text search over the open notes; when the `hafiza` command
+  (layered-agent-memory) is in PATH its sourced facts are added. hafiza failures are ignored.
 """
 
-import json
 import os
+import shutil
 import subprocess
-import sys
 from pathlib import Path
 
-CLOSED_PARTS = {".claude", ".git", "_archive", "_arsiv", "receipts", "claude-memory"}
+CLOSED_PARTS = {".claude", ".git", "_archive", "_arsiv", "claude-memory"}
 MAX_NOTE = 60000
 PRIVATE_MARKERS = ("remote_allowed: false", "visibility: private")
 CONFIG = Path.home() / ".config/ai-workspace-kit/config.env"
@@ -74,24 +74,19 @@ def read_note(vault, relative):
     return text
 
 
-def brain_context(vault, query, limit):
-    script = Path(vault) / "beyin.py"
-    if not script.is_file():
-        return None
-    command = [sys.executable, str(script), "--vault", str(vault), "--json",
-               "context", "--no-sync", "--limit", str(limit), "--", query]
+def hafiza_facts(vault, query, limit):
+    """Lines from `hafiza facts search <query>`; [] when hafiza is missing or fails."""
+    command = shutil.which("hafiza")
+    if not command:
+        return []
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
-        records = json.loads(result.stdout)["records"]
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-        return None
-    results = []
-    for record in records:
-        source = str(record.get("source", "?"))
-        if any(part in CLOSED_PARTS for part in Path(source).parts):
-            continue
-        results.append({"source": source, "text": " ".join((record.get("text") or "").split())[:600]})
-    return results
+        result = subprocess.run([command, "facts", "search", *query.split()], capture_output=True, text=True,
+                                timeout=20, env=dict(os.environ, HAFIZA_VAULT=str(vault)))
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if result.returncode != 0:
+        return []
+    return [line.strip()[:300] for line in result.stdout.splitlines() if line.strip()][:limit]
 
 
 def plain_search(vault, query, limit):
@@ -119,7 +114,8 @@ def plain_search(vault, query, limit):
 def search(vault, query, limit=5):
     if not query or not query.strip():
         raise ValueError("query is empty")
-    records = brain_context(vault, query, limit)
-    if records:
-        return {"method": "beyin.py context", "results": records}
-    return {"method": "plain text search", "results": plain_search(vault, query, limit)}
+    found = {"method": "plain text search", "results": plain_search(vault, query, limit)}
+    facts = hafiza_facts(vault, query, limit)
+    if facts:
+        found["facts"] = facts
+    return found

@@ -5,13 +5,13 @@ description: Use when the user says "do brain maintenance", or at session start 
 
 # Brain maintenance
 
-`brain-maintenance` finds what went stale in the brain (old threads and tasks, reports missing from the index, broken links, health of the upstream brain) and writes the list to `knowledge/brain-maintenance.md`. Run it by hand or once a week with a timer (see the kit's `docs/brain.md`).
+`brain-maintenance` finds what went stale in the vault (old topic cards, old open lines in `knowledge/tasks.md`, reports missing from the index, missing memory files) and writes the list to `knowledge/brain-maintenance.md`. When `hafiza` (layered-agent-memory) is installed it adds its checks: how full the memory files are (`hafiza ram`), undated or unsourced lines (`hafiza sources audit`) and lesson candidates (`hafiza lessons list`). Run it by hand or once a week with a timer (see the kit's `docs/brain.md`).
 
 1. Run `brain-maintenance` (writes a fresh list). `--dry-run` only prints it.
 2. Ask the "Questions for the user" section in ONE numbered message. Do not add other questions.
-3. Write the answers into the companion threads, tasks and project notes with `python3 beyin.py note-read` / `note-edit`. For task status use `task-update` with the expected revision.
-4. Do the "Agent jobs" section yourself: add unindexed reports as lines to `knowledge/reports-index.md`, fix real broken links, sort the inbox.
+3. Write the answers into the notes: the topic cards in `memory/Topics.md`, the lines in `knowledge/tasks.md`, the project notes. Lasting facts: `hafiza write --topic "<topic>" --text "<fact>" --source <note path>`.
+4. Do the "Agent jobs" section yourself: add unindexed reports as lines to `knowledge/reports-index.md`, run `hafiza ram --drain` when a memory file is full, add dates and sources, review lesson candidates.
 5. Run `brain-maintenance` again; check that no question or job is left.
-6. Write a receipt (the `beyin.py receipt` flow); for critical work also write a report under `<vault>/reports/`.
+6. Add a session card at the top of `memory/Sessions.md`; for critical work also write a report under `<vault>/reports/`.
 
 Rule: the script only reads and writes one file; fixes happen in steps 3-4, in the notes.

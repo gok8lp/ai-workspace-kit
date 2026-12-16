@@ -23,9 +23,9 @@ cd ai-workspace-kit
 
 ## 安装后会发生什么
 
-- 创建第二大脑知识库：companion 笔记、`knowledge/`、`reports/` 和回执。
+- 创建第二大脑知识库：记忆笔记（`memory/`）、`knowledge/` 和 `reports/`。
 - 安装自带的 skills（skill-manager、ai-team、agent-orchestration、original-work、brain-maintenance、brain-sync、team-board）；第三方 skills 从其来源下载。
-- 注册 hooks（skill router、leader guard、brain bridge）和本地 MCP 服务器（context7、team-board——基于本地 SQLite 的消息板）。
+- 注册 hooks（skill router、leader guard、hafiza）和本地 MCP 服务器（context7、team-board——基于本地 SQLite 的消息板）。
 - 在 bin 中加入脚本：brain-search、skill-sync、ai-limits、brain-maintenance。
 - 启用工作规则：备份 → 修改 → 验证 → 回滚，且必须出具报告。git 同步为可选项。
 

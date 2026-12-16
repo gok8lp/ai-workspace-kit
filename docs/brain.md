@@ -1,46 +1,55 @@
 # The brain (second-brain vault)
 
-The brain is a folder of Markdown notes (an Obsidian-compatible vault) plus a small Python tool, `beyin.py`, that hooks into your AI clients. It remembers what happened in earlier sessions and hands the important parts to the next one.
+The brain is a folder of Markdown notes (an Obsidian-compatible vault). The kit creates it from its own templates. The memory engine is [layered-agent-memory](https://github.com/gok8lp/layered-agent-memory), a small Python tool with no dependencies. Its command is `hafiza`. It shows the next session what happened in the earlier ones and keeps the memory notes small.
 
-## Where it comes from
-The brain tool is **not** part of this kit. It is the MIT-licensed upstream project [avenoxai/avenoxbeyin](https://github.com/avenoxai/avenoxbeyin). `install.sh`:
+## What install.sh does
+1. Creates the vault skeleton from `templates/vault/` (`templates/tr/vault/` with `--lang tr`): `memory/`, `knowledge/`, `reports/`. A file that already exists is kept as it is.
+2. Fetches layered-agent-memory at a pinned commit (`HAFIZA_REF` in `install.sh`) with `git`, checks that the checkout is that commit and runs its own `install.sh --vault <vault>`. That puts the program in `~/.local/share/layered-agent-memory`, the command in `~/.local/bin/hafiza` and the settings in `~/.config/hafiza/env`.
+3. Sets `HAFIZA_MEMORY_DIR=memory` in `~/.config/hafiza/env`.
+4. Adds the three `hafiza` hooks to Claude Code (see [hooks.md](hooks.md)).
 
-1. asks the GitHub API for the latest release (`releases/latest`),
-2. downloads `beyin-v3-X.Y.Z.zip` and `beyin-v3-X.Y.Z.zip.sha256`,
-3. checks the SHA-256 and stops if it does not match,
-4. runs `python3 scripts/install_v3.py --vault <vault>` from the release,
-5. runs `python3 <vault>/beyin.py doctor`.
-
-If `<vault>/.beyin-version` already holds the latest version, steps 2-4 are skipped. `--no-brain` skips all of it. Upstream's own docs describe every `beyin.py` command; `python3 <vault>/beyin.py --help` lists them.
+`--no-brain` skips steps 2-4; the skeleton is always created. To try a local copy of layered-agent-memory, set `AI_KIT_HAFIZA_SRC=<folder>`. To update hafiza, change `HAFIZA_REF` and run `./install.sh` again.
 
 ## Vault layout
 
 ```text
 <vault>/
-  AGENTS.md, CLAUDE.md     upstream managed block (do not put the kit rules here)
-  beyin.py                 upstream entry point
-  *850-Companion/          upstream companion notes: Core, Rules, Threads, Last-Session, Journal
-  knowledge/               kit skeleton: index.md, decisions.md, lessons.md, reports-index.md
+  memory/                  read at every session start; keep them short (see context-budget.md)
+    Rules.md               short rules for every agent
+    Profile.md             who the user is and how they work
+    Topics.md              one ### topic card per active subject, under "## Active Topics"
+    Sessions.md            newest session card on top: ## YYYY-MM-DD HH:MM · label · id
+    Log.md                 one dated line per notable day
+  knowledge/               durable notes: index, decisions, lessons, tasks, reports-index
                            + brain-maintenance.md (written by the brain-maintenance command)
-  reports/                 one report per finished critical job (kit rule)
-  receipts/                upstream: proof that a session finished its end steps
-  tasks/                   upstream: open work (beyin.py task-create / task-update)
+  reports/                 one report per finished critical job
   .agents/skills/          the kit's skills and the third-party skills
   .agents/claude-memory/   optional shared Claude Code memory (brain-sync)
 ```
 
-The kit's own rules live one level up, in the **workspace** folder (`~/ai-workspace` by default): `AGENTS.md`, `ONBOARDING.md`, `CLAUDE.md`. Upstream manages a block inside the vault's own `AGENTS.md`; keeping the two apart avoids conflicts.
+The kit's own rules live one level up, in the **workspace** folder (`~/ai-workspace` by default): `AGENTS.md`, `ONBOARDING.md`, `CLAUDE.md`.
 
-## Companion, knowledge, receipts
-- **Companion** notes are what every session reads first: current threads, the last session card, core facts, rules. Upstream creates and loads them through its hooks.
-- **knowledge/** holds durable notes. The kit adds four files: `decisions.md`, `lessons.md`, `index.md` and `reports-index.md` (one line per report). They are created only when missing; your edits are never overwritten.
-- **receipts/** are written by `beyin.py receipt` at the end of a session. They prove the end steps were done. The finish guard (Codex, agy) and the upstream Claude hook check for them.
+## End of work
+For every meaningful job (changed files, a decision, or unfinished work) the agent writes:
+- a report in `reports/` and one line in `knowledge/reports-index.md`,
+- a session card at the top of `memory/Sessions.md`,
+- decisions in `knowledge/decisions.md`, lessons in `knowledge/lessons.md`,
+- open work as a topic card in `memory/Topics.md` or a line in `knowledge/tasks.md`,
+- lasting facts with a source: `hafiza write --topic "<topic>" --text "<fact>" --source <report path>`.
 
-## Hooks that the brain adds
-The upstream installer adds its bridge hooks (`SessionStart`, `UserPromptSubmit`, `Stop`, `PostToolUse`, `PreCompact`, `SessionEnd`) to the vault's **project-level** settings: `<vault>/.claude/settings.local.json` for Claude Code and `<vault>/.codex/hooks.json` for Codex (checked with release 3.25.1). They run when a client is started inside the vault. The kit does not add or change them. If you want the bridge in every folder, copy those entries into your global settings by hand; run `python3 <vault>/beyin.py doctor` afterwards.
+The finish guard (Codex, agy) checks that `memory/Sessions.md` or `reports/` changed during the session.
+
+## Useful hafiza commands
+- `hafiza map`: the short topic map the session-start hook shows.
+- `hafiza open "<title>"`: one full topic card.
+- `hafiza ram`: how full the memory notes are; `hafiza ram --drain` moves old session cards to an archive.
+- `hafiza facts search <words>`: sourced facts.
+- `hafiza sources audit <files>`: lines without a date or a source.
+
+`hafiza --help` lists every command; layered-agent-memory's README explains them.
 
 ## Maintenance
-`brain-maintenance` (command) lists stale threads and tasks, reports missing from the index, real broken links and the health from `beyin.py doctor`, and writes `knowledge/brain-maintenance.md`. `--dry-run` only prints. To run it weekly with systemd:
+`brain-maintenance` (command) lists stale topic cards, old open lines in `knowledge/tasks.md`, reports missing from the index and missing memory files. With `hafiza` installed it adds `hafiza ram`, `hafiza sources audit` and `hafiza lessons list`. It writes `knowledge/brain-maintenance.md`; `--dry-run` only prints. To run it weekly with systemd:
 
 ```ini
 # ~/.config/systemd/user/brain-maintenance.service
@@ -59,7 +68,7 @@ WantedBy=timers.target
 `systemctl --user enable --now brain-maintenance.timer`. On macOS use `crontab -e`: `0 10 * * 0 $HOME/.local/bin/brain-maintenance`.
 
 ## Search
-`brain-search "<topic>"` tries `beyin.py context` first. A new vault has no search index yet, and read-only sandboxes cannot write the brain's state folder; in both cases it falls back to a plain text search over the vault.
+`brain-search "<topic>"` is a plain text search over the notes, so it also works in read-only sandboxes. With `hafiza` installed it adds `hafiza facts search` results.
 
-## Updating the brain
-Run `./install.sh` again. It installs the newest upstream release over the old one (upstream keeps your notes). The `beyin-guncelle` skill that upstream installs explains rollbacks.
+## Removing it
+`./uninstall.sh` runs layered-agent-memory's own `install.sh --uninstall` and takes the hooks out. Your vault, `~/.config/hafiza/env` and `~/.local/state/hafiza` stay.

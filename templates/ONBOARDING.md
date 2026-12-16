@@ -19,17 +19,18 @@ Rules owner: the user. Details: `__WORKSPACE__/AGENTS.md` section 6.
 - The `original-work` skill. If sub-agents are not allowed, do the slop check yourself with the list and say so in the answer.
 
 ## End
-Meaningful work = changed files, produced a decision, or left work unfinished. For a one-question answer only a receipt.
+Meaningful work = changed files, produced a decision, or left work unfinished. A one-question answer needs no record.
 - Report: under `__VAULT__/reports/`.
 - Index line: `knowledge/reports-index.md`.
+- Session card at the top of `memory/Sessions.md` (heading `## YYYY-MM-DD HH:MM · <label> · <session id>`; time from `date '+%F %H:%M'`).
 - Decision `knowledge/decisions.md`, lesson `knowledge/lessons.md`.
-- Update the companion threads note; add a session card at the top of the companion last-session note (heading `## YYYY-MM-DD HH:MM · <label> · <harness>`; time from `date '+%F %H:%M'`).
-- Last: `python3 __VAULT__/beyin.py --vault __VAULT__ receipt --ref knowledge/reports-index.md --summary "<what was done>"`.
+- Open work: its topic card in `memory/Topics.md`, or a line in `knowledge/tasks.md`.
+- Lasting facts: `hafiza write --topic "<topic>" --text "<fact>" --source <report path>`.
 - If you cannot write in the sandbox, put the report in your answer; the leader writes it.
 
 ## Known traps
-- Codex and agy finish guard: if you change files under the workspace or `~/Projects` and try to stop without a receipt, the session is sent back once with a reminder. In Claude Code the upstream brain hook does the same job. Codex asks once to trust new hooks; the user approves that in an interactive `codex` session.
+- Codex and agy finish guard: if you change files under the workspace or `~/Projects` and try to stop before a session card or report is written, the session is sent back once with a reminder. Codex asks once to trust new hooks; the user approves that in an interactive `codex` session.
 - `agy -p` needs an allow list for tools; without it the agent does nothing and still exits with 0.
-- In read-only sandboxes `beyin.py` may fail to write its state folder; use `brain-search` (it has a plain text fallback) or read the file directly.
+- At session start the `hafiza` hook shows a short map of the topic cards; open a full card with `hafiza open "<title>"`.
 
 <!-- __kit_managed__: install.sh updates this file and keeps a backup of the old one. Remove this line to keep your own version. -->

@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
-"""brain-maintenance: list stale threads and tasks, unindexed reports and brain health.
+"""brain-maintenance: list stale topic cards and tasks, unindexed reports and vault health.
 
 Only reads; writes one file: <vault>/knowledge/brain-maintenance.md.
 Usage: brain-maintenance [--dry-run] [--vault PATH] [--reports PATH] [--no-notify]
 Vault: --vault, $AI_KIT_VAULT, otherwise the vault this script lives in
 (<vault>/.agents/skills/brain-maintenance/scripts/brain-maintenance).
-Brain commands (triage, lint, doctor, audit) come from the upstream beyin.py; if it is missing,
-those parts are reported as "could not read".
+When the `hafiza` command (layered-agent-memory) is in PATH, its checks are added: `hafiza ram`
+(how full the memory files are), `hafiza sources audit` (undated or unsourced lines) and
+`hafiza lessons list` (lesson candidates). Without hafiza those lines say "hafiza not installed".
 """
 
 import argparse
-import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from datetime import date
 from pathlib import Path
 
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-CLOSED = {"done", "closed", "cancelled", "canceled", "tamam", "kapali", "kapalı"}
 OUTPUT = "knowledge/brain-maintenance.md"
 INDEX = "knowledge/reports-index.md"
+TASKS = "knowledge/tasks.md"
+MEMORY_FILES = ("Rules.md", "Profile.md", "Topics.md", "Sessions.md", "Log.md")
+AUDITED = ("knowledge/decisions.md", "knowledge/lessons.md")
+FULL_RATIO = 0.85
 
 
 def default_vault():
@@ -39,52 +41,39 @@ def to_date(text):
         return None
 
 
-def companion_dir(vault):
-    """The upstream companion folder (its name ends with 'Companion')."""
-    matches = sorted(p for p in vault.iterdir() if p.is_dir() and p.name.endswith("Companion"))
-    return matches[0] if matches else None
-
-
-def thread_sections(text):
+def topic_cards(text):
     parts = re.split(r"^### +", text, flags=re.M)[1:]
     return [(p.split("\n", 1)[0].strip(), p) for p in parts]
 
 
-def stale_threads(vault, today, days=10):
-    companion = companion_dir(vault)
-    threads = companion / "Threads.md" if companion else None
-    if not threads or not threads.is_file():
+def stale_topics(vault, today, days=10):
+    topics = vault / "memory" / "Topics.md"
+    if not topics.is_file():
         return []
     out = []
-    for title, body in thread_sections(threads.read_text(encoding="utf-8")):
+    for title, body in topic_cards(topics.read_text(encoding="utf-8")):
         dates = [d for d in map(to_date, DATE.findall(body)) if d]
         if dates and (today - max(dates)).days > days:
             out.append(f"{title}: last updated {max(dates)}. What is the status now, what is the next step?")
     return out
 
 
-def front_matter_field(text, name):
-    match = re.search(rf'^\s*"?{name}"?\s*[:=]\s*"?([^",\n]+)', text, flags=re.M)
-    return match.group(1).strip() if match else None
-
-
-def task_info(path):
-    text = path.read_text(encoding="utf-8")
-    head = text.split("---")[1] if text.startswith("---") else ""
-    status = (front_matter_field(head, "status") or "").lower()
-    heading = re.search(r"^# +(.+)$", text, flags=re.M)
-    title = front_matter_field(head, "title") or (heading.group(1).strip() if heading else path.stem)
-    return title, status
-
-
-def stale_tasks(vault, days=14):
+def stale_tasks(vault, today, days=14):
+    """Open lines in knowledge/tasks.md (`- [ ] YYYY-MM-DD ...`) older than `days`."""
+    path = vault / TASKS
+    if not path.is_file():
+        return []
     out = []
-    for path in sorted((vault / "tasks").glob("*.md")):
-        title, status = task_info(path)
-        age_days = (time.time() - path.stat().st_mtime) / 86400
-        if status not in CLOSED and age_days > days:
-            out.append(f"{title}: still valid, or done?")
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^\s*- \[ \]\s*(\d{4}-\d{2}-\d{2})\s+(.+)$", line)
+        when = to_date(match.group(1)) if match else None
+        if when and (today - when).days > days:
+            out.append(f"{match.group(2).strip()}: still valid, or done?")
     return out
+
+
+def missing_memory_files(vault):
+    return [f"memory/{name}" for name in MEMORY_FILES if not (vault / "memory" / name).is_file()]
 
 
 def unindexed_reports(reports, vault):
@@ -95,106 +84,68 @@ def unindexed_reports(reports, vault):
     return [p.name for p in sorted(reports.glob("*.md")) if p.name not in text]
 
 
-def run_brain(vault, command):
-    script = vault / "beyin.py"
-    if not script.is_file():
+def run_hafiza(vault, *args):
+    """Output of `hafiza <args>` for this vault, or None when hafiza is missing or fails."""
+    command = shutil.which("hafiza")
+    if not command:
         return None
+    env = dict(os.environ, HAFIZA_VAULT=str(vault), HAFIZA_MEMORY_DIR="memory")
     try:
-        result = subprocess.run([sys.executable, str(script), "--vault", str(vault), "--json", command],
-                                capture_output=True, text=True, timeout=120, check=True)
-        return json.loads(result.stdout)
-    except (OSError, subprocess.SubprocessError, ValueError):
+        result = subprocess.run([command, *args], capture_output=True, text=True, timeout=120, env=env)
+    except (OSError, subprocess.SubprocessError):
         return None
+    return result.stdout if result.returncode == 0 else None
 
 
-def split_broken(vault, lint):
-    real, false_alarm = [], 0
-    for link in lint.get("broken_links") or []:
-        target = link["target"]
-        if target.startswith("receipts/") and (vault / target).exists():
-            false_alarm += 1
-        elif link["source"].startswith("raw/"):
-            false_alarm += 1  # raw/ is a read-only copy; its relative links do not resolve in the vault
-        else:
-            real.append(link)
-    return real, false_alarm
-
-
-def triage_questions(triage):
-    out = []
-    for key in ("stale_tasks", "undated_tasks"):
-        for task in section(triage, "tasks").get(key) or []:
-            title = (task.get("title") or task.get("path")) if isinstance(task, dict) else task
-            out.append(f"{title}: still valid, or done?")
-    return out
-
-
-def section(data, key):
-    """data[key] when it is a dict or list, otherwise an empty dict (brain JSON fields may be null)."""
-    value = (data or {}).get(key) if isinstance(data, dict) else None
-    return value if isinstance(value, (dict, list)) else {}
-
-
-def doctor_items(doctor, audit):
-    """Agent jobs and health lines from the doctor and audit output."""
+def ram_items(output):
+    """Jobs and health lines from `hafiza ram` ("<file>  <chars>/<limit> ...")."""
     jobs, health = [], []
-    if not doctor:
-        return jobs, ["- doctor: could not read"]
-    if doctor.get("hook-error.json"):
-        jobs.append("Hook error: see hook-error.json in the `beyin.py doctor` output")
-    if section(doctor, "hook_paths").get("status") not in (None, "ok"):
-        jobs.append("Hook paths are stale: run `beyin.py hook-reconcile`")
-    for key in ("skill_conflicts", "instruction_conflicts"):
-        if doctor.get(key):
-            jobs.append(f"{key}: {len(doctor[key])} conflicts, see the doctor output")
-    updates = section(doctor, "updates")
-    if updates.get("status") == "available":
-        jobs.append(f"Brain update available: {updates.get('current_version')} -> {updates.get('version')} "
-                    "(re-run the kit's install.sh)")
-    for dead in section(doctor, "instruction_references").get("dead") or []:
-        if not dead["target"].startswith("TODO"):
-            jobs.append(f"Dead instruction link: {dead['file']}:{dead['line']} -> {dead['target']}")
-    coverage = section(section(doctor, "receipt_coverage"), "last_7d")
-    if coverage:
-        real = coverage.get("missing", 0) - coverage.get("missing_no_observed_edit", 0)
-        health.append(f"- Receipts (7 days): {round(coverage.get('ratio', 0) * 100)}% coverage, "
-                      f"sessions that changed files without a receipt: {real}")
-        if real >= 5:
-            jobs.append(f"{real} sessions in the last 7 days changed files without a receipt; remind the end rule")
-    for finding in section(audit, "findings") or []:
-        if finding.get("severity") == "warning":
-            jobs.append(f"Possible duplicate notes: {finding['older_note']} and {finding['newer_note']} "
-                        f"({round(finding['overlap'] * 100)}%)")
+    for name, size, limit in re.findall(r"^(\S+\.md)\s+(\d+)/(\d+)", output, flags=re.M):
+        health.append(f"- {name}: {size}/{limit} characters")
+        if int(limit) and int(size) > FULL_RATIO * int(limit):
+            jobs.append(f"{name} is {round(100 * int(size) / int(limit))}% full: run `hafiza ram --drain`")
+    return jobs, health
+
+
+def hafiza_items(vault):
+    if not shutil.which("hafiza"):
+        return [], ["- hafiza not installed (memory size, source and lesson checks skipped)"]
+    jobs, health = [], []
+    ram = run_hafiza(vault, "ram")
+    if ram is None:
+        health.append("- hafiza ram: could not read")
+    else:
+        ram_jobs, ram_health = ram_items(ram)
+        jobs += ram_jobs
+        health += ram_health
+    audited = [str(vault / rel) for rel in AUDITED if (vault / rel).is_file()]
+    audit = run_hafiza(vault, "sources", "audit", *audited) if audited else ""
+    numbers = re.findall(r"\d+", (audit or "").strip().splitlines()[-1]) if (audit or "").strip() else []
+    if audit is None:
+        health.append("- hafiza sources audit: could not read")
+    elif numbers:
+        health.append(f"- Undated or unsourced lines: {numbers[-1]}")
+        if int(numbers[-1]):
+            jobs.append(f"Add dates and sources: `hafiza sources audit {' '.join(AUDITED)}`")
+    lessons = run_hafiza(vault, "lessons", "list")
+    if lessons is None:
+        health.append("- hafiza lessons list: could not read")
+    else:
+        count = len(re.findall(r"^- `", lessons, flags=re.M))
+        health.append(f"- Lesson candidates: {count}")
+        if count:
+            jobs.append(f"{count} lesson candidates: review them with `hafiza lessons list`")
     return jobs, health
 
 
 def build(vault, today, reports):
-    triage, lint = run_brain(vault, "triage"), run_brain(vault, "lint")
-    doctor_jobs, doctor_health = doctor_items(run_brain(vault, "doctor"), run_brain(vault, "audit"))
-    questions = stale_threads(vault, today) + stale_tasks(vault)
-    if triage:
-        questions += triage_questions(triage)
-    questions = list(dict.fromkeys(questions))
+    questions = list(dict.fromkeys(stale_topics(vault, today) + stale_tasks(vault, today)))
     jobs = [f"Report missing from the index: `{name}`" for name in unindexed_reports(reports, vault)]
-    health = []
-    if lint:
-        real, false_alarm = split_broken(vault, lint)
-        jobs += [f"Real broken link: {b['source']} -> {b['target']}" for b in real]
-        health += [f"- Orphan notes: {lint.get('orphan_count', '?')}",
-                   f"- Broken links: {lint.get('broken_links_count', '?')} (real {len(real)}, "
-                   f"false alarm or read-only copy {false_alarm})"]
-    else:
-        health.append("- lint: could not read")
-    if triage:
-        count = section(triage, "inbox").get("count") or 0
-        health.append(f"- Inbox: {count}")
-        if count >= 10:
-            jobs.append(f"The inbox has {count} notes, sort them")
-    else:
-        health.append("- triage: could not read")
-    jobs += doctor_jobs
-    health += doctor_health
-    return render(today, questions, jobs, health), len(questions), len(jobs)
+    missing = missing_memory_files(vault)
+    jobs += [f"Missing memory file: `{name}` (run the kit's install.sh again)" for name in missing]
+    health = [f"- Memory files: {len(MEMORY_FILES) - len(missing)}/{len(MEMORY_FILES)} present"]
+    hafiza_jobs, hafiza_health = hafiza_items(vault)
+    return render(today, questions, jobs + hafiza_jobs, health + hafiza_health), len(questions), len(jobs + hafiza_jobs)
 
 
 def render(today, questions, jobs, health):

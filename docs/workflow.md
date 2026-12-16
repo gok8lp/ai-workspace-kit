@@ -9,7 +9,7 @@ The rules every agent follows are in the workspace `AGENTS.md` (template: `templ
 4. `brain-search "<topic>"` for earlier work.
 5. Before sub-agents: `ai-limits --pick <level>`.
 
-The upstream brain hook loads the companion notes (threads, last session) into the session by itself.
+In Claude Code the `hafiza` hook shows a short map of the topic cards at session start; `hafiza open "<title>"` opens a full card.
 
 ## 2. Work
 - One task, one main agent. For 2+ independent parts the main agent becomes the **leader** (`agent-orchestration`): it writes a lane card for each part, sends the parts to sub-agents, and has a fresh agent check each result.
@@ -28,12 +28,13 @@ The kit's own `install.sh` follows the same loop: every file it changes is copie
 ## 4. Report
 A critical job is not finished without a report in `<vault>/reports/` (template: `templates/report.md`): timed steps with who did them, full paths and diffs, backups, verification output, failed attempts, final state. Then one line in `knowledge/reports-index.md`.
 
-## 5. Brain update and receipt
-- Lasting decision -> `knowledge/decisions.md`; lesson -> `knowledge/lessons.md`; open work -> `beyin.py task-create`.
-- Update the companion threads note and add a session card at the top of the last-session note.
-- Last: `python3 <vault>/beyin.py --vault <vault> receipt --ref knowledge/reports-index.md --summary "..."`.
+## 5. Brain update
+- Session card at the top of `memory/Sessions.md`: `## YYYY-MM-DD HH:MM · <label> · <session id>`, then done, verified, open.
+- Lasting decision -> `knowledge/decisions.md`; lesson -> `knowledge/lessons.md`.
+- Open work -> its topic card in `memory/Topics.md`, or a line in `knowledge/tasks.md`.
+- Lasting facts -> `hafiza write --topic "<topic>" --text "<fact>" --source <report path>`.
 
-If an agent changed files and tries to stop without a receipt, the finish guard (Codex, agy) or the upstream hook (Claude Code) reminds it once.
+If an agent changed files and tries to stop before a session card or report is written, the finish guard (Codex, agy) reminds it once.
 
 ## Leader mode in practice
 ```text

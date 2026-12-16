@@ -68,7 +68,7 @@ Source and license list: [references/skill-sources.json](references/skill-source
 skill-sync --check   # list missing, broken or indirect links only
 skill-sync           # add missing links, turn indirect links into direct ones; never touches real folders
 ```
-If the skill is not in the vault either, follow "Installing a new skill". The upstream brain skills (`beyin*`) only make sense inside the vault; `skill-sync` links them only for Claude and Gemini.
+If the skill is not in the vault either, follow "Installing a new skill".
 
 ## Installing a new skill (GitHub)
 1. **Candidate rule:** official organisation or 1000+ stars; updated in the last 6 months; has a license. Do not install a skill that overlaps with one in the table.

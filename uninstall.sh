@@ -5,7 +5,10 @@
 #
 # Takes back what install.sh changed outside the vault:
 #   - command links in ~/.local/bin (an original file that install.sh replaced comes back from backup)
-#   - the kit's hook entries in ~/.claude/settings.json and ~/.codex/hooks.json (other hooks stay)
+#   - the kit's hook entries in ~/.claude/settings.json and ~/.codex/hooks.json, including the
+#     hafiza hooks (other hooks stay)
+#   - layered-agent-memory (hafiza): its own `install.sh --uninstall` removes the program and the
+#     ~/.local/bin/hafiza command; ~/.config/hafiza/env and ~/.local/state/hafiza stay
 #   - the pointer blocks in ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.gemini/GEMINI.md
 #   - the MCP registrations install.sh added for Claude Code
 #   - context-guard: ~/.local/share/context-guard, the ~/.local/bin/context-guard link, its weekly
@@ -14,8 +17,7 @@
 #     once they are empty again (files you had before stay)
 #   - ~/.config/ai-workspace-kit
 # Every file is backed up before it is changed. Your vault, notes, skills and workspace files are
-# NOT deleted; remove them by hand if you want. The upstream brain has its own uninstaller:
-#   python3 <release>/scripts/install_v3.py --vault <vault> --uninstall
+# NOT deleted; remove them by hand if you want.
 set -euo pipefail
 
 KIT=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -118,12 +120,30 @@ remove_hooks() {
   fi
   local example target args
   for target in "$CLAUDE_DIR/settings.json" "$HOME/.codex/hooks.json"; do
-    example=$(hook_example_for "$target")
     [ -f "$target" ] || continue
-    args=(--example "$example" --target "$target" --vault "$vault" --backup-dir "$BACKUP/settings" --remove)
-    [ "$dry_run" -eq 1 ] && args+=(--dry-run)
-    python3 "$KIT/scripts/merge_hooks.py" "${args[@]}"
+    while IFS= read -r example; do
+      args=(--example "$example" --target "$target" --vault "$vault" --backup-dir "$BACKUP/settings" --remove)
+      [ "$dry_run" -eq 1 ] && args+=(--dry-run)
+      python3 "$KIT/scripts/merge_hooks.py" "${args[@]}"
+    done < <(hook_examples_for "$target")
   done
+}
+
+# layered-agent-memory has its own uninstaller; the kit keeps a copy of the source it installed from.
+remove_hafiza() {
+  say "== hafiza (layered-agent-memory)"
+  local copy="$STATE_DIR/layered-agent-memory"
+  if [ ! -f "$copy/install.sh" ]; then
+    say "not installed by the kit"
+    return 0
+  fi
+  if [ "$dry_run" -eq 1 ]; then
+    say "[dry-run] sh $copy/install.sh --uninstall"
+    return 0
+  fi
+  sh "$copy/install.sh" --uninstall || say "hafiza uninstall reported a problem; see above"
+  rm -rf "$copy"
+  removed "$copy"
 }
 
 strip_pointer_block() {
@@ -139,11 +159,12 @@ open(path, "w", encoding="utf-8").write(text.strip("\n") + ("\n" if text.strip()
 PY
 }
 
-# The kit's hook example for a settings file, if it is one the kit merges hooks into.
-hook_example_for() {
+# The kit's hook examples for a settings file (one per line), if it is one the kit merges hooks into.
+hook_examples_for() {
   case "$1" in
-    "$CLAUDE_DIR/settings.json") printf '%s' "$KIT/settings/claude-settings.example.json" ;;
-    "$HOME/.codex/hooks.json") printf '%s' "$KIT/settings/codex-hooks.example.json" ;;
+    "$CLAUDE_DIR/settings.json")
+      printf '%s\n' "$KIT/settings/claude-settings.example.json" "$KIT/settings/hafiza-claude-hooks.example.json" ;;
+    "$HOME/.codex/hooks.json") printf '%s\n' "$KIT/settings/codex-hooks.example.json" ;;
     *) return 1 ;;
   esac
 }
@@ -235,9 +256,11 @@ remove_created_files() {
       if grep -qF "ai-workspace-kit:start" "$probe"; then
         strip_pointer_block "$probe"
       fi
-      if [ -n "$vault" ] && example=$(hook_example_for "$path"); then
-        python3 "$KIT/scripts/merge_hooks.py" --example "$example" --target "$probe" --vault "$vault" \
-          --remove >/dev/null || true
+      if [ -n "$vault" ]; then
+        while IFS= read -r example; do
+          python3 "$KIT/scripts/merge_hooks.py" --example "$example" --target "$probe" --vault "$vault" \
+            --remove >/dev/null || true
+        done < <(hook_examples_for "$path" || true)
       fi
     fi
     if python3 - "$probe" <<'PY'
@@ -276,6 +299,7 @@ remove_config() {
 
 remove_bin_links
 remove_hooks
+remove_hafiza
 remove_pointer_blocks
 remove_mcp
 remove_context_guard
@@ -289,6 +313,6 @@ elif [ -d "$BACKUP" ]; then
   say "backups: $BACKUP"
 fi
 if [ -n "$vault" ]; then
-  say "kept: vault $vault (notes, skills, reports). Skill links in agent folders point into it; remove them with:"
+  say "kept: vault $vault (memory/, knowledge/, reports/, skills). Skill links in agent folders point into it; remove them with:"
   say "  find '$CLAUDE_DIR/skills' ~/.codex/skills ~/.gemini/config/skills -maxdepth 1 -lname '$vault/*' -delete"
 fi

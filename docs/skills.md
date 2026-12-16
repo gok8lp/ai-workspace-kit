@@ -32,7 +32,7 @@ skill-sync --check   # list missing, broken or indirect links
 skill-sync           # fix them
 ```
 
-Targets: `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`), `~/.codex/skills`, `~/.gemini/config/skills`, plus `SKILL_SYNC_TARGETS`. A target is used only if its agent folder exists. Real folders are never touched; broken links are renamed, not deleted. The upstream brain skills (`beyin*`) are linked only for Claude and Gemini.
+Targets: `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`), `~/.codex/skills`, `~/.gemini/config/skills`, plus `SKILL_SYNC_TARGETS`. A target is used only if its agent folder exists. Real folders are never touched; broken links are renamed, not deleted.
 
 ## Skill router
 

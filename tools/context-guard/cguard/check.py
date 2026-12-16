@@ -1,8 +1,5 @@
 """Measure the opening context: sizes, budgets, what the opening shows, duplicate instructions."""
-import json
 import re
-import subprocess
-import sys
 
 from . import config
 
@@ -44,77 +41,20 @@ def simulate(sizes, limit):
     return {'limit': limit, 'files': rows, 'cut_at': cut_at, 'dropped_chars': sum(r['dropped'] for r in rows)}
 
 
-def beyin_opening(cfg, vault, timeout=None):
-    """(`companion_opening` from `beyin.py doctor --json` (avenoxbeyin), why-not text).
-
-    The opening is None when the vault has no beyin.py, [beyin] use_doctor is false, or doctor
-    fails, times out or does not report the opening; the caller then falls back to the estimate.
-    The text says why doctor was not used (None when there is no beyin.py or it is switched off).
-    """
-    opts = cfg.get('beyin') or {}
-    script = vault / 'beyin.py'
-    if not opts.get('use_doctor', True) or not script.is_file():
-        return None, None
-    limit = float(opts.get('doctor_timeout', 20))
-    try:
-        proc = subprocess.run([sys.executable, str(script), '--vault', str(vault), 'doctor', '--json'],
-                              capture_output=True, text=True, timeout=min(limit, timeout) if timeout else limit)
-        data = json.loads(proc.stdout)
-    except subprocess.TimeoutExpired:
-        return None, 'beyin doctor timed out; showing estimate'
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return None, 'beyin doctor gave no readable JSON; showing estimate'
-    opening = data.get('companion_opening') if isinstance(data, dict) else None
-    if isinstance(opening, dict) and opening.get('status') == 'context_off':
-        return None, 'beyin context is off (doctor: context_off); showing estimate'
-    if not isinstance(opening, dict) or not isinstance(opening.get('files'), dict) or not opening['files']:
-        # A brand-new vault has no runtime store until the first session, so upstream doctor
-        # reports companion_opening {"status": "unavailable", "error": "ValueError"}.
-        return None, 'beyin doctor gave no opening measurement (new vault?); showing estimate'
-    return opening, None
-
-
-def _key_by_file(cfg):
-    return {n: key for key, spec in cfg['companion']['files'].items() for n in spec['names']}
-
-
-def view_from_beyin(cfg, opening):
-    """Per-file share the real opening gives each note (beyin spreads its budget; it does not cut at one file)."""
-    keys, order = _key_by_file(cfg), cfg['companion']['priority']
-    rows = []
-    for fname, entry in opening['files'].items():
-        if not isinstance(entry, dict):
-            continue
-        chars = int(entry.get('chars') or 0)
-        visible = int(entry.get('rendered_chars', entry.get('share', 0)) or 0)
-        state = 'omitted' if entry.get('omitted') else 'clipped' if entry.get('clipped') else 'full'
-        rows.append({'name': keys.get(fname, fname[:-3] if fname.endswith('.md') else fname), 'file': fname,
-                     'chars': chars, 'visible': visible, 'state': state,
-                     'hidden': max(0, chars - visible) if state != 'full' else 0})
-    rows.sort(key=lambda r: order.index(r['name']) if r['name'] in order else len(order))
-    budget = int(opening.get('budget') or 0)
-    units = opening.get('client_units')
-    return {'source': 'beyin doctor', 'budget': budget, 'rendered_chars': opening.get('rendered_chars'),
-            'client_units': units, 'client_unit': opening.get('client_unit') or 'utf-16',
-            'units_over': bool(budget and isinstance(units, int) and units > budget),
-            'files': rows, 'hidden_chars': sum(r['hidden'] for r in rows)}
-
-
 def view_from_estimate(sim):
     """The priority-order cut simulation in the same shape, labelled as an estimate."""
     states = {'full': 'full', 'cut': 'clipped', 'dropped': 'omitted'}
     rows = [{'name': r['name'], 'file': None, 'chars': r['chars'], 'visible': r['kept'],
              'state': states[r['state']], 'hidden': r['dropped']} for r in sim['files']]
-    return {'source': 'estimated', 'budget': sim['limit'], 'rendered_chars': None, 'client_units': None,
-            'client_unit': None, 'units_over': False, 'files': rows, 'hidden_chars': sim['dropped_chars']}
+    return {'source': 'estimated', 'budget': sim['limit'], 'files': rows, 'hidden_chars': sim['dropped_chars']}
 
 
 def view_status(view):
-    """Hidden text in an identity/handoff note = over; only Journal hidden, or UTF-16 units past the budget = warn."""
+    """Hidden text in an identity/handoff note = over; only Log hidden = warn."""
     hidden = [r['name'] for r in view['files'] if r['state'] != 'full']
-    if any(n != 'Journal' for n in hidden):
+    if any(n != 'Log' for n in hidden):
         return 'over'
-    return 'warn' if hidden or view['units_over'] else 'ok'
+    return 'warn' if hidden else 'ok'
 
 
 _MARK = re.compile(r'^(?:[-*+>]\s+|\d+[.)]\s+|#+\s+|\[[ xX]\]\s+)+')
@@ -143,12 +83,12 @@ def duplicates(named_texts, min_len):
     return sorted(out, key=lambda d: -d['wasted_chars'])
 
 
-def run(cfg, vault, project=None, doctor_timeout=None):
+def run(cfg, vault, project=None):
     limits = cfg['limits']
-    comp = config.companion_dir(cfg, vault)
+    comp = config.notes_dir(cfg, vault)
     project = project or vault
     files, sizes = [], []
-    for key, budget, path in config.companion_files(cfg, comp):
+    for key, budget, path in config.note_files(cfg, comp):
         if path is None:
             files.append(dict(_row(cfg, key, 0, budget), status='missing', file=None))
             continue
@@ -156,9 +96,7 @@ def run(cfg, vault, project=None, doctor_timeout=None):
         files.append(dict(_row(cfg, key, chars, budget), file=path.name))
         sizes.append((key, chars))
     opening = _row(cfg, 'opening total', sum(c for _, c in sizes), limits['opening_total'])
-    beyin, why_estimate = beyin_opening(cfg, vault, doctor_timeout)
-    view = view_from_beyin(cfg, beyin) if beyin else view_from_estimate(simulate(sizes, limits['hook_hard_limit']))
-    view['why_estimate'] = why_estimate
+    view = view_from_estimate(simulate(sizes, limits['hook_hard_limit']))
     shown = {r['name']: r['visible'] for r in view['files']}
     for f in files:
         f['visible'] = shown.get(f['name'])
@@ -180,7 +118,7 @@ def run(cfg, vault, project=None, doctor_timeout=None):
     statuses.append(view_status(view))
     code = max(SEVERITY[s] for s in statuses)
     return {
-        'vault': str(vault), 'companion_dir': str(comp), 'config': cfg.get('_path'),
+        'vault': str(vault), 'notes_dir': str(comp), 'config': cfg.get('_path'),
         'files': files, 'opening': opening, 'opening_view': view,
         'instructions': instructions, 'duplicates': dups, 'memory': memory,
         'status': STATUS_BY_CODE[code], 'exit_code': code,
@@ -193,7 +131,7 @@ def kchars(n):
 
 def render(res, max_dups=8):
     view = res['opening_view']
-    out = [f'context-guard check · companion folder: {res["companion_dir"].rsplit("/", 1)[-1]}', '',
+    out = [f'context-guard check · notes folder: {res["notes_dir"].rsplit("/", 1)[-1]}', '',
            f'{"FILE":<16}{"CHARS":>7}{"BUDGET":>8}{"USE":>6}{"~TOK":>7}{"VISIBLE":>9}  STATUS']
 
     def line(r, visible=''):
@@ -208,22 +146,13 @@ def render(res, max_dups=8):
                    f'{round(100 * m["lines"] / m["max_lines"]):>5}%{"":>16}  {m["status"]}')
     out.append('')
     hidden = [r for r in view['files'] if r['state'] != 'full']
-    if view['source'] == 'beyin doctor':
-        units = f', {view["client_units"]} {view["client_unit"]} units' if view['client_units'] is not None else ''
-        head = f'opening (beyin doctor, budget {view["budget"]} chars{units}; VISIBLE = what the model sees)'
-    else:
-        head = (f'opening (estimated: {view["budget"]}-char cut in order '
-                + ' > '.join(r['name'] for r in view['files']) + '; VISIBLE is a guess)')
-    if view.get('why_estimate'):
-        out.append(f'note: {view["why_estimate"]}')
+    head = (f'opening (estimated: {view["budget"]}-char cut in order '
+            + ' > '.join(r['name'] for r in view['files']) + '; VISIBLE is a guess)')
     if not hidden:
         out.append(f'{head}: everything is shown whole.')
     else:
         out.append(f'{head}: {view["hidden_chars"]} chars never reach the model.')
         out += [f'  {r["name"]}: {r["visible"]}/{r["chars"]} shown ({r["state"]})' for r in hidden]
-    if view['units_over']:
-        out.append(f'  warning: the rendered opening is {view["client_units"]} {view["client_unit"]} units, '
-                   f'over its {view["budget"]} budget; the client may cut its tail.')
     if res['instructions']['files']:
         out.append('instruction files: ' + ', '.join(f'{f["name"]} {f["chars"]}' for f in res['instructions']['files']))
     dups = res['duplicates']
@@ -235,7 +164,7 @@ def render(res, max_dups=8):
             out.append(f'  x{d["count"]} {", ".join(d["files"])}: "{text}"')
     out += ['', f'result: {res["status"].upper()} (exit {res["exit_code"]})']
     if res['exit_code']:
-        out.append('next: "context-guard fix --dry-run" shows what fix would move; Core/Rules/Journal need a manual edit.')
+        out.append('next: "context-guard fix --dry-run" shows what fix would move; Profile/Rules/Log need a manual edit.')
     return '\n'.join(out)
 
 
@@ -249,7 +178,7 @@ def summary_line(res):
     hidden = [r['name'] for r in res['opening_view']['files'] if r['state'] != 'full']
     if hidden:
         text += '; opening clips ' + ', '.join(hidden)
-        text += '' if res['opening_view']['source'] == 'beyin doctor' else ' (estimated)'
+        text += ' (estimated)'
     if res['exit_code'] == 2:
         text += '; run context-guard fix'
     return text

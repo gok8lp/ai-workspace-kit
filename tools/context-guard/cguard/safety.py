@@ -32,7 +32,7 @@ def atomic_write(path, text):
 
 
 def snapshot(folder):
-    """{relative path: bytes} of every Markdown file under the companion folder (archive included)."""
+    """{relative path: bytes} of every Markdown file under the notes folder (archive included)."""
     folder = Path(folder)
     return {str(p.relative_to(folder)): p.read_bytes()
             for p in sorted(folder.rglob('*.md')) if p.is_file() and '.cg-tmp' not in p.name}

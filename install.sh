@@ -6,7 +6,7 @@
 #   --vault DIR       brain vault (default: <workspace>/brain)
 #   --lang en|tr      language of the AGENTS.md / ONBOARDING.md templates (default: en)
 #   --dry-run         show every step, write nothing
-#   --no-brain        do not download or update the upstream brain
+#   --no-brain        do not install the memory engine (layered-agent-memory, hafiza)
 #   --no-skills       do not download third-party skills
 #   --no-hooks        do not touch Claude Code / Codex hook settings
 #   --no-mcp          do not register MCP servers
@@ -23,7 +23,11 @@ BACKUP="$STATE_DIR/backup-$(date +%Y%m%d-%H%M%S)"
 CONFIG_DIR="$HOME/.config/ai-workspace-kit"
 BIN_DIR="$HOME/.local/bin"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
-BRAIN_REPO="avenoxai/avenoxbeyin"
+# layered-agent-memory, the memory engine (`hafiza`). Bump HAFIZA_REF to update it.
+HAFIZA_REPO="${AI_KIT_HAFIZA_REPO:-https://github.com/gok8lp/layered-agent-memory.git}"
+HAFIZA_REF="fc370ca8d70f595038da40d76d50953c2ad53493"
+HAFIZA_HOME="$HOME/.local/share/layered-agent-memory"
+HAFIZA_CONF="$HOME/.config/hafiza/env"
 OWN_SKILLS="skill-manager ai-team agent-orchestration original-work brain-maintenance brain-sync team-board context-budget"
 BIN_TOOLS="ai-limits brain-search skill-sync brain-maintenance"
 CG_HOME="$HOME/.local/share/context-guard"
@@ -190,11 +194,6 @@ check_requirements() {
     command -v "$tool" >/dev/null 2>&1 || die "$tool is required"
   done
   python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || die "Python 3.10 or newer is required"
-  if [ "$with_brain" -eq 1 ]; then
-    for tool in curl unzip; do
-      command -v "$tool" >/dev/null 2>&1 || die "$tool is required to download the brain (or use --no-brain)"
-    done
-  fi
   for tool in claude codex agy gemini uv codexbar; do
     if command -v "$tool" >/dev/null 2>&1; then
       say "found: $tool"
@@ -208,115 +207,98 @@ check_requirements() {
 
 # ---------- steps ----------
 
-install_brain() {
-  step "brain (upstream $BRAIN_REPO)"
+# layered-agent-memory (the `hafiza` command): fetched at the pinned commit HAFIZA_REF and installed
+# with its own install.sh. AI_KIT_HAFIZA_SRC=<local folder> installs from a local copy instead.
+install_hafiza() {
+  step "memory engine (layered-agent-memory, hafiza)"
   if [ "$with_brain" -eq 0 ]; then
     say "skipped (--no-brain)"
     return 0
   fi
-  local api="https://api.github.com/repos/$BRAIN_REPO/releases/latest"
-  local release version zip_url sha_url
-  if ! release=$(curl -fsSL --max-time 30 "$api"); then
-    warn "could not reach the GitHub API; brain not installed (run again later or use --no-brain)"
+  local src="${AI_KIT_HAFIZA_SRC:-}" ref="$HAFIZA_REF" copy="$STATE_DIR/layered-agent-memory"
+  if [ -n "$src" ]; then
+    src=$(absolute "$src")
+    [ -f "$src/install.sh" ] || { warn "AI_KIT_HAFIZA_SRC=$src has no install.sh; hafiza not installed"; return 0; }
+    ref="local:$src"
+  fi
+  if [ "$dry_run" -eq 1 ]; then
+    if [ -n "$src" ]; then
+      say "[dry-run] copy $src -> $copy, run its install.sh --vault $vault"
+    else
+      say "[dry-run] fetch $HAFIZA_REPO at $HAFIZA_REF -> $copy, run its install.sh --vault $vault"
+    fi
+    say "[dry-run] set HAFIZA_MEMORY_DIR=memory in $HAFIZA_CONF"
     return 0
   fi
-  version=$(printf '%s' "$release" | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))')
-  zip_url=$(printf '%s' "$release" | python3 -c '
-import json, sys
-for asset in json.load(sys.stdin).get("assets", []):
-    if asset["name"].startswith("beyin-v3-") and asset["name"].endswith(".zip"):
-        print(asset["browser_download_url"])
-        break
-')
-  [ -n "$zip_url" ] || { warn "release $version has no beyin-v3-*.zip asset"; return 0; }
-  sha_url="$zip_url.sha256"
-  say "latest release: $version"
-
-  if [ -f "$vault/.beyin-version" ] && grep -q "$version" "$vault/.beyin-version" 2>/dev/null; then
-    say "already at $version"
-  elif [ "$dry_run" -eq 1 ]; then
-    say "[dry-run] download $zip_url, check sha256, run install_v3.py --vault $vault"
+  if [ -z "$src" ] && [ -f "$HAFIZA_HOME/hafiza/hafiza.py" ] && [ -f "$copy/.kit-ref" ] &&
+    [ "$(cat "$copy/.kit-ref")" = "$ref" ]; then
+    say "unchanged: hafiza at $ref"
   else
-    download_and_install_brain "$zip_url" "$sha_url" || return 0
-  fi
-  if [ "$dry_run" -eq 0 ] && [ -f "$vault/beyin.py" ]; then
-    say "running beyin.py doctor"
-    if python3 "$vault/beyin.py" --vault "$vault" doctor >/dev/null 2>&1; then
-      say "doctor: ok"
-    else
-      warn "beyin.py doctor reported problems: run python3 $vault/beyin.py --vault $vault doctor"
+    fetch_hafiza "$src" "$copy" || return 0
+    printf '%s\n' "$ref" >"$copy/.kit-ref"
+    backup "$HAFIZA_CONF"
+    if ! sh "$copy/install.sh" --vault "$vault"; then
+      warn "layered-agent-memory install.sh failed; see its output above"
+      return 0
     fi
   fi
-}
-
-download_and_install_brain() {
-  local zip_url=$1 sha_url=$2 work expected actual
-  work=$(mktemp -d)
-  mkdir -p "$work/download" "$work/release"
-  if ! curl -fsSL --max-time 300 -o "$work/download/brain.zip" "$zip_url" ||
-    ! curl -fsSL --max-time 60 -o "$work/download/brain.zip.sha256" "$sha_url"; then
-    warn "brain download failed"
-    rm -rf "$work"
-    return 1
-  fi
-  expected=$(awk '{print $1; exit}' "$work/download/brain.zip.sha256")
-  actual=$(sha256 "$work/download/brain.zip")
-  if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
-    warn "brain sha256 mismatch (expected $expected, got $actual); not installed"
-    rm -rf "$work"
-    return 1
-  fi
-  say "sha256 ok: $actual"
-  unzip -q "$work/download/brain.zip" -d "$work/release"
-  mkdir -p "$vault"
-  # The upstream installer prints its result as JSON; keep it and say the parts that matter.
-  local result="$STATE_DIR/brain-install-result.json"
-  mkdir -p "$STATE_DIR"
-  if (cd "$work/release" && python3 scripts/install_v3.py --vault "$vault") >"$result"; then
-    say "brain installed into $vault (full upstream result: $result)"
-    summarize_brain_result "$result"
+  set_hafiza_layout
+  if "$BIN_DIR/hafiza" ram >/dev/null 2>&1; then
+    say "hafiza ram: ok"
   else
-    cat "$result"
-    warn "upstream install_v3.py failed; see its output above"
+    warn "hafiza ram reported a problem: run $BIN_DIR/hafiza ram"
   fi
-  rm -rf "$work"
 }
 
-# Turn the upstream installer's JSON result into plain sentences (hook trust review above all).
-summarize_brain_result() {
-  python3 - "$1" "$vault" <<'PY'
-import json
-import sys
+# Put a fresh copy of layered-agent-memory in $2: from the local folder $1, or from git at HAFIZA_REF.
+fetch_hafiza() {
+  local src=$1 copy=$2 work
+  work=$(mktemp -d)
+  if [ -n "$src" ]; then
+    cp -R "$src" "$work/lam"
+  elif ! git clone --quiet --no-checkout "$HAFIZA_REPO" "$work/lam" ||
+    ! git -C "$work/lam" -c advice.detachedHead=false checkout --quiet "$HAFIZA_REF"; then
+    warn "could not fetch $HAFIZA_REPO at $HAFIZA_REF; hafiza not installed (run again later or use --no-brain)"
+    rm -rf "$work"
+    return 1
+  elif [ "$(git -C "$work/lam" rev-parse HEAD)" != "$HAFIZA_REF" ]; then
+    warn "layered-agent-memory checkout is not at $HAFIZA_REF; not installed"
+    rm -rf "$work"
+    return 1
+  fi
+  rm -rf "$work/lam/.git"
+  mkdir -p "$STATE_DIR"
+  rm -rf "$copy"
+  mv "$work/lam" "$copy"
+  rm -rf "$work"
+  say "layered-agent-memory source: $copy"
+}
 
-path, vault = sys.argv[1], sys.argv[2]
-try:
-    result = json.load(open(path, encoding="utf-8"))
-except (OSError, ValueError):
-    print(open(path, encoding="utf-8", errors="replace").read())
-    sys.exit(0)
-if not isinstance(result, dict):
-    sys.exit(0)
-if result.get("files") is not None:
-    print(f"brain files: {result['files']}")
-if result.get("trust_review_required"):
-    # Which client reads which hook file (upstream docs/v3/UPDATE.md).
-    steps = {
-        ".claude/settings.local.json": "Claude Code: start a new session in the vault and accept the hooks",
-        ".codex/hooks.json": "Codex: run /hooks in the vault and trust them",
-        ".agents/hooks.json": "Antigravity: trust the vault folder",
-        ".kiro/hooks/beyin-v3.json": "Kiro: approve them in the Agent Hooks panel",
-    }
-    files = result.get("trust_review_files") or list(steps)
-    todo = "; ".join(steps.get(f, f"check {f}") for f in files)
-    print(f"action needed: the brain added hook files to {vault}; before they run, each AI client asks "
-          f"you to review them once ({todo}).")
+# hafiza reads Topics.md / Sessions.md from <vault>/memory.
+set_hafiza_layout() {
+  [ -f "$HAFIZA_CONF" ] || return 0
+  if grep -qx 'HAFIZA_MEMORY_DIR=memory' "$HAFIZA_CONF"; then
+    say "unchanged: $HAFIZA_CONF"
+    return 0
+  fi
+  backup "$HAFIZA_CONF"
+  python3 - "$HAFIZA_CONF" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.split("=", 1)[0] != "HAFIZA_MEMORY_DIR"]
+lines.append("HAFIZA_MEMORY_DIR=memory")
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 PY
+  say "wrote: $HAFIZA_CONF (HAFIZA_MEMORY_DIR=memory)"
 }
 
 install_vault_skeleton() {
-  step "vault skeleton (knowledge/, reports/)"
-  local dir file target
-  for dir in "$vault/knowledge" "$vault/reports" "$vault/.agents/skills"; do
+  step "vault skeleton (memory/, knowledge/, reports/)"
+  local source_dir="$KIT/templates/vault" dir file target
+  [ "$lang" = "tr" ] && source_dir="$KIT/templates/tr/vault"
+  for dir in "$vault/memory" "$vault/knowledge" "$vault/reports" "$vault/.agents/skills"; do
     if [ -d "$dir" ]; then
       continue
     elif [ "$dry_run" -eq 1 ]; then
@@ -326,8 +308,9 @@ install_vault_skeleton() {
       say "created: $dir/"
     fi
   done
-  for file in "$KIT"/templates/knowledge/*.md; do
-    target="$vault/knowledge/$(basename "$file")"
+  # Your notes are never overwritten: an existing file is kept as it is.
+  for file in "$source_dir"/memory/*.md "$source_dir"/knowledge/*.md; do
+    target="$vault/$(basename "$(dirname "$file")")/$(basename "$file")"
     if [ -e "$target" ]; then
       say "kept: $target"
     elif [ "$dry_run" -eq 1 ]; then
@@ -339,7 +322,7 @@ install_vault_skeleton() {
   done
 }
 
-# Device files (brain runtime, hooks, locks, caches) must not travel through git: a runtime file from
+# Device files (client settings, caches) must not travel through git: a runtime file from
 # another device points to that device's state folder. Adds the kit block once; untracks what it lists.
 install_vault_gitignore() {
   step "vault .gitignore (device files stay on their device)"
@@ -505,7 +488,7 @@ install_context_guard() {
     say "[dry-run] write $CG_CONFIG (vault = $vault)"
   else
     mkdir -p "$(dirname "$CG_CONFIG")"
-    printf '# context-guard budgets. Defaults and all keys: %s/budgets.toml\n[companion]\nvault = %s\n' \
+    printf '# context-guard budgets. Defaults and all keys: %s/budgets.toml\n[notes]\nvault = %s\n' \
       "$CG_HOME" "$(toml_string "$vault")" >"$CG_CONFIG"
     cg_config_sha=$(sha256 "$CG_CONFIG")
     say "wrote: $CG_CONFIG"
@@ -565,7 +548,7 @@ report_context_guard() {
   case "$status" in
     0) ;;
     1 | 2) say "(a report, not an install error: run context-guard fix --dry-run, see docs/context-budget.md)" ;;
-    *) say "(context-guard could not measure the vault yet; it works once the brain has its companion notes)" ;;
+    *) say "(context-guard could not measure the vault yet; it needs the notes in <vault>/memory/)" ;;
   esac
 }
 
@@ -595,7 +578,14 @@ install_hooks() {
   else
     client_skipped Codex "$HOME/.codex" "$codex" "hooks.json"
   fi
-  say "note: the brain bridge hooks are added by the upstream brain installer to <vault>/.claude/settings.local.json and <vault>/.codex/hooks.json, not by this kit"
+  # The hafiza hooks (topic map at start, context watch, finish notice) only where hafiza is installed.
+  if [ -f "$HAFIZA_HOME/hafiza/acilis.py" ] || { [ "$dry_run" -eq 1 ] && [ "$with_brain" -eq 1 ]; }; then
+    if [ -d "$CLAUDE_DIR" ] || command -v claude >/dev/null 2>&1; then
+      merge_hooks "$KIT/settings/hafiza-claude-hooks.example.json" "$CLAUDE_DIR/settings.json"
+    fi
+  else
+    say "hafiza not installed: its hooks skipped"
+  fi
 }
 
 add_pointer_block() {
@@ -756,14 +746,14 @@ summary() {
     printf '  - %s\n' "${warnings[@]}"
   fi
   say "next: open a new Claude Code / Codex / Gemini session in $vault"
-  say "      (the brain hooks are project hooks of the vault; the rules in $workspace reach every folder through the pointer blocks)"
+  say "      (the rules in $workspace reach every folder through the pointer blocks; hafiza shows the topic map at session start)"
 }
 
 main() {
   parse_args "$@"
   check_requirements
-  install_brain
   install_vault_skeleton
+  install_hafiza
   install_vault_gitignore
   install_workspace_templates
   install_own_skills

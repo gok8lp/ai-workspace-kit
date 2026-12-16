@@ -4,7 +4,7 @@ Bu çalışma alanında çalışan her AI ajanı (Claude Code, Codex, Gemini CLI
 
 Aşağıda geçen yollar:
 - Çalışma alanı: `__WORKSPACE__`
-- Beyin vault'u: `__VAULT__`
+- Hafıza vault'u: `__VAULT__` (hafıza dosyaları `__VAULT__/memory/` içinde)
 - Raporlar: `__VAULT__/reports/`
 
 ## 1. Sırlar ve izinler
@@ -42,9 +42,9 @@ Başlangıç:
 1. `__WORKSPACE__/ONBOARDING.md` (tek sayfa) ve bu bölümü oku.
 2. `skill-sync --check`; eksik varsa `skill-sync`.
 3. `skill-manager` tablosundan skill seç ve aç.
-4. Beyinde ara: `brain-search "<konu>"`.
+4. Vault'ta ara: `brain-search "<konu>"`.
 5. Alt ajan çağıracaksan: `ai-limits --pick <seviye>`.
-6. Beyin eşitlemesi kuruluysa: `python3 __VAULT__/.agents/skills/brain-sync/scripts/check.py --short`.
+6. Vault eşitlemesi kuruluysa: `python3 __VAULT__/.agents/skills/brain-sync/scripts/check.py --short`.
 7. `__VAULT__/knowledge/brain-maintenance.md` içinde açık soru ya da ajan işi varsa `brain-maintenance` skill'ini uygula.
 
 Çalışırken:
@@ -52,12 +52,13 @@ Başlangıç:
 - Yaratıcı işte (serbest takıl, tasarım, metin) `original-work`.
 - Arayüz (ekran, site, uygulama, dashboard) ürettiysen, görev başka bir şey olsa bile teslimden önce `unslop` ile denetle.
 
-Bitiş (her anlamlı işte). Anlamlı = dosya değiştiren, karar üreten ya da yarım kalan iş. Tek soruluk cevapta receipt yeter.
+Bitiş (her anlamlı işte). Anlamlı = dosya değiştiren, karar üreten ya da yarım kalan iş. Tek soruluk cevap kayıt istemez.
 - `__VAULT__/reports/` altına rapor (bölüm 3).
 - `__VAULT__/knowledge/reports-index.md` dosyasına bir satır: `- YYYY-AA-GG <rapor dosya adı>: <tek cümle>`.
-- Kalıcı karar -> `knowledge/decisions.md`; ders -> `knowledge/lessons.md`; açık iş -> `python3 __VAULT__/beyin.py --vault __VAULT__ task-create`.
-- Companion klasöründeki Threads notunu güncelle, Last-Session notunun en üstüne oturum kartı ekle (ikisini de upstream beyin oluşturur).
-- En son: `python3 __VAULT__/beyin.py --vault __VAULT__ receipt --ref knowledge/reports-index.md --summary "<ne yapıldı>"`. `--ref` yalnız vault içi yol kabul eder: `knowledge/reports-index.md` ve dokunduğun vault notlarını ver.
+- `__VAULT__/memory/Sessions.md` en üstüne oturum kartı: başlık `## YYYY-AA-GG SS:DD · <etiket> · <oturum kimliği>` (saat `date '+%F %H:%M'`), altında üç satır: yapılan, doğrulanan, açık kalan.
+- Kalıcı karar -> `knowledge/decisions.md`; ders -> `knowledge/lessons.md`.
+- Açık iş -> `__VAULT__/memory/Topics.md` içindeki konu kartını güncelle (`## Active Topics` altında `###` kart) ya da `knowledge/tasks.md` dosyasına bir satır ekle.
+- Kalıcı bilgi -> `hafiza write --topic "<konu>" --text "<bilgi>" --source <rapor yolu>`.
 - Sandbox yazmaya izin vermiyorsa raporu cevabına koy; lider yazar.
 
 <!-- __kit_managed__: install.sh updates this file and keeps a backup of the old one. Remove this line to keep your own version. -->

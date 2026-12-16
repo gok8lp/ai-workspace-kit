@@ -16,7 +16,7 @@ class SkillSyncTest(unittest.TestCase):
         self.home = root / "home"
         self.claude = root / "custom-claude-config"  # no ".claude" in the name on purpose
         self.vault = root / "vault"
-        for name in ("plain-skill", "beyin-test"):
+        for name in ("plain-skill", "other-skill"):
             skill = self.vault / ".agents" / "skills" / name
             skill.mkdir(parents=True)
             (skill / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
@@ -34,12 +34,12 @@ class SkillSyncTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
-    def test_custom_claude_dir_gets_brain_skills(self):
-        self.assertIn(f"missing: {self.claude}/skills/beyin-test", self.run_sync("--check"))
+    def test_custom_claude_dir_gets_every_skill(self):
+        self.assertIn(f"missing: {self.claude}/skills/other-skill", self.run_sync("--check"))
         self.run_sync()
-        self.assertTrue((self.claude / "skills" / "beyin-test").is_symlink())
+        self.assertTrue((self.claude / "skills" / "other-skill").is_symlink())
         self.assertTrue((self.claude / "skills" / "plain-skill").is_symlink())
-        self.assertFalse((self.home / ".codex" / "skills" / "beyin-test").exists())
+        self.assertTrue((self.home / ".codex" / "skills" / "other-skill").is_symlink())
         self.assertTrue((self.home / ".codex" / "skills" / "plain-skill").is_symlink())
 
     def test_missing_client_is_reported_in_both_modes(self):

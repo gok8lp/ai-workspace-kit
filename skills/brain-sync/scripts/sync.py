@@ -4,14 +4,14 @@
 Never blocks and never loses a change: an unfinished rebase or merge is aborted first, and on a
 conflict the remote version wins while the local one is kept as a "*.conflict-<device>-<time>.*"
 copy (check.py reports it until someone reviews it). Never force-pushes. Only one sync runs at a
-time. When new commits arrive, the brain's search index is refreshed so new notes are found at once.
+time.
 """
 
 import sys
 
 import checks
 import reconcile
-from common import git, run, vault
+from common import git, vault
 from lock import single_instance
 
 PUSH_TRIES = 3  # another device may push between our rebase and our push
@@ -21,22 +21,11 @@ def head():
     return git("rev-parse", "HEAD")[1]
 
 
-def refresh_index():
-    """Incremental `beyin.py sync` (about half a second) if the brain tool is in the vault."""
-    tool = vault() / "beyin.py"
-    if not tool.exists():
-        return
-    code, _ = run([sys.executable, str(tool), "--vault", str(vault()), "sync"], cwd=str(vault()), timeout=300)
-    if code:
-        reconcile.log(f"index refresh failed (code {code})")
-
-
 def sync(remote, branch):
     reconcile.abort_unfinished()
     if not reconcile.commit_local():
         print("commit failed: set git user.name and user.email (see sync.log)")
         return 1
-    before = head()
     for attempt in range(1, PUSH_TRIES + 1):
         code, _ = git("fetch", "-q", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}", timeout=90)
         if code:
@@ -55,8 +44,6 @@ def sync(remote, branch):
     else:
         reconcile.log(f"ERROR: push failed {PUSH_TRIES} times")
         return 1
-    if head() != before:
-        refresh_index()
     return 0
 
 

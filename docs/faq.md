@@ -29,7 +29,7 @@ Normal for a new vault: the brain's search index fills up as sessions run. It al
 Open `codex` in a terminal once and approve the new hooks. Check `~/.codex/hooks.json` has the entries: `python3 scripts/merge_hooks.py --example settings/codex-hooks.example.json --target ~/.codex/hooks.json --vault <vault> --check`.
 
 **Leader mode blocks an edit I want to make**
-Say "leader mode off" in the chat. Or edit inside an allowed folder (vault reports, knowledge, tasks, receipts, companion, plans, temp).
+Say "leader mode off" in the chat. Or edit inside an allowed folder (vault reports, knowledge, tasks, memory, plans, temp).
 
 **`claude mcp list` shows team-board as "Not checked (folder not trusted)"**
 Claude Code checks servers only in trusted folders. Start `claude` once in the vault folder (`cd ~/ai-workspace/brain && claude`) and accept the trust question, then run `claude mcp list` again.

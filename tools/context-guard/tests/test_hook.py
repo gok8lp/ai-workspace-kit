@@ -24,8 +24,8 @@ class HookTest(VaultCase):
         self.assertEqual(self.stop({'session_id': 's-3', 'stop_hook_active': True}), {})
 
     def test_no_block_when_ok(self):
-        self.write('Last-Session.md', '# L\n')
-        self.write('Threads.md', '# T\n')
+        self.write('Sessions.md', '# L\n')
+        self.write('Topics.md', '# T\n')
         self.assertEqual(self.stop({'session_id': 's-4'}), {})
 
     def test_session_start_one_line(self):

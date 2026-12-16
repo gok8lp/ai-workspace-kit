@@ -23,9 +23,9 @@ cd ai-workspace-kit
 
 ## ما الذي يتغيّر بعد التثبيت
 
-- يُنشأ مخزن «عقل ثانٍ»: ملاحظات companion، و`knowledge/`، و`reports/`، والإيصالات.
+- يُنشأ مخزن «عقل ثانٍ»: ملاحظات الذاكرة (`memory/`)، و`knowledge/`، و`reports/`.
 - تُثبَّت المهارات الخاصة (skill-manager وai-team وagent-orchestration وoriginal-work وbrain-maintenance وbrain-sync وteam-board)، وتُنزَّل مهارات الأطراف الثالثة من مصدرها.
-- تُسجَّل الخطّافات (skill router وleader guard وbrain bridge) وخوادم MCP المحلية (context7 وteam-board: لوحة رسائل على SQLite محلية).
+- تُسجَّل الخطّافات (skill router وleader guard وhafiza) وخوادم MCP المحلية (context7 وteam-board: لوحة رسائل على SQLite محلية).
 - تُضاف سكربتات إلى bin: brain-search وskill-sync وai-limits وbrain-maintenance.
 - تُطبَّق قواعد العمل: نسخة احتياطية ← تعديل ← تحقق ← تراجع، والتقرير إلزامي. مزامنة git اختيارية.
 

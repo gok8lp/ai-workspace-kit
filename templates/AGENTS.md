@@ -4,7 +4,7 @@ Every AI agent working in this workspace (Claude Code, Codex, Gemini CLI / agy, 
 
 Paths used below:
 - Workspace: `__WORKSPACE__`
-- Brain vault: `__VAULT__`
+- Brain vault: `__VAULT__` (memory files in `__VAULT__/memory/`)
 - Reports: `__VAULT__/reports/`
 
 ## 1. Secrets and permissions
@@ -52,12 +52,13 @@ While working:
 - In creative work (free style, design, text) use `original-work`.
 - If you built a UI (screen, site, app, dashboard), check it with `unslop` before delivery even if the task was something else.
 
-End (for every meaningful job). Meaningful = changed files, produced a decision, or left work unfinished. For a one-question answer a receipt is enough.
+End (for every meaningful job). Meaningful = changed files, produced a decision, or left work unfinished. A one-question answer needs no record.
 - Report under `__VAULT__/reports/` (section 3).
 - One line in `__VAULT__/knowledge/reports-index.md`: `- YYYY-MM-DD <report file name>: <one sentence>`.
-- Lasting decision -> `knowledge/decisions.md`; lesson -> `knowledge/lessons.md`; open work -> `python3 __VAULT__/beyin.py --vault __VAULT__ task-create`.
-- Update the companion threads note and add a session card at the top of the companion last-session note (the upstream brain creates both).
-- Last: `python3 __VAULT__/beyin.py --vault __VAULT__ receipt --ref knowledge/reports-index.md --summary "<what was done>"`. `--ref` accepts only paths inside the vault: give `knowledge/reports-index.md` and the vault notes you touched.
+- A session card at the top of `__VAULT__/memory/Sessions.md`: heading `## YYYY-MM-DD HH:MM · <label> · <session id>` (time from `date '+%F %H:%M'`), then three lines: done, verified, open.
+- Lasting decision -> `knowledge/decisions.md`; lesson -> `knowledge/lessons.md`.
+- Open work -> update its topic card in `__VAULT__/memory/Topics.md` (a `###` card under `## Active Topics`), or add a line to `knowledge/tasks.md`.
+- Lasting facts -> `hafiza write --topic "<topic>" --text "<fact>" --source <report path>`.
 - If the sandbox cannot write, put the report in your answer; the leader writes it.
 
 <!-- __kit_managed__: install.sh updates this file and keeps a backup of the old one. Remove this line to keep your own version. -->

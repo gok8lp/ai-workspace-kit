@@ -1,5 +1,4 @@
 """Temporary vault fixture shared by the tests. No real notes, no network."""
-import json
 import os
 import shutil
 import sys
@@ -13,27 +12,12 @@ sys.path.insert(0, str(TOOL))
 from cguard import config  # noqa: E402
 
 
-FIXTURES = Path(__file__).resolve().parent / 'fixtures'
-
-
-def fake_beyin(vault, calls, doctor=None, compact_output=None):
-    """A stand-in beyin.py: logs its arguments to `calls`, answers `doctor --json` with `doctor`
-    (a dict, or raw text) and `companion-compact` with `compact_output`."""
-    doctor_text = doctor if isinstance(doctor, str) else json.dumps(doctor or {'status': 'ok'})
-    compact_text = json.dumps(compact_output or {'status': 'ok', 'files': {}})
-    (vault / 'beyin.py').write_text(
-        'import sys\n'
-        f'open({str(calls)!r}, "a").write(" ".join(sys.argv[1:]) + "\\n")\n'
-        f'print({doctor_text!r} if "doctor" in sys.argv else {compact_text!r})\n',
-        encoding='utf-8')
-
-
 def card(date, time_, words):
     return f'## {date} {time_} · test · abcd1234\n' + ('- ' + 'x' * 70 + '\n') * words + '\n'
 
 
-LAST_SESSION = (
-    '# Last session\n\n'
+SESSIONS = (
+    '# Sessions\n\n'
     + card('2026-12-10', '09:00', 4)
     + card('2026-12-09', '18:00', 4)
     + card('2026-11-30', '08:00', 4)
@@ -42,8 +26,8 @@ LAST_SESSION = (
     + '## Older sessions\nSee the archive.\n'
 )
 
-THREADS = (
-    '# Threads\n\n## Active Threads\n'
+TOPICS = (
+    '# Topics\n\n## Active Topics\n'
     '### Garden project\n'
     '- **Owner:** someone.\n'
     '- **Status (2026-12-10):** seeds planted ' + 'y' * 80 + '\n'
@@ -63,19 +47,19 @@ THREADS = (
     '### Reading list\n'
     '- **Status:** ongoing ' + 'r' * 100 + '\n'
     '```\n### not a heading inside a fence\n```\n'
-    '## Closed Threads\n'
+    '## Closed Topics\n'
     '### Ancient thing\n'
     '- **Status (2026-10-01):** done ' + 'a' * 300 + '\n'
 )
 
 
 class VaultCase(unittest.TestCase):
-    """Builds vault/My-Companion/ with notes, and isolates config + state in a temp dir."""
+    """Builds vault/memory/ with notes, and isolates config + state in a temp dir."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix='cg-test-'))
         self.vault = self.tmp / 'vault'
-        self.comp = self.vault / 'My-Companion'
+        self.comp = self.vault / 'memory'
         self.comp.mkdir(parents=True)
         self.state = self.tmp / 'state'
         self._env = {k: os.environ.get(k) for k in ('CONTEXT_GUARD_STATE_DIR', 'CONTEXT_GUARD_CONFIG', 'HOME')}
@@ -83,11 +67,11 @@ class VaultCase(unittest.TestCase):
         os.environ['CONTEXT_GUARD_CONFIG'] = str(config.BUNDLED)
         os.environ['HOME'] = str(self.tmp / 'home')  # no global CLAUDE.md / memory from the real machine
         self.cfg = config.load()
-        self.write('Kurallar.md', '# Rules\n' + 'r' * 300 + '\n')
-        self.write('Core.md', '# Core\n' + 'c' * 1500 + '\n')
-        self.write('Journal.md', '# Journal\n')
-        self.write('Last-Session.md', LAST_SESSION)
-        self.write('Threads.md', THREADS)
+        self.write('Rules.md', '# Rules\n' + 'r' * 300 + '\n')
+        self.write('Profile.md', '# Profile\n' + 'c' * 1500 + '\n')
+        self.write('Log.md', '# Log\n')
+        self.write('Sessions.md', SESSIONS)
+        self.write('Topics.md', TOPICS)
 
     def tearDown(self):
         for key, value in self._env.items():

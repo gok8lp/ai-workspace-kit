@@ -225,7 +225,7 @@ remove_created_files() {
   local file="$STATE_DIR/install.env" path probe example scratch=""
   [ -f "$file" ] || return 0
   while IFS= read -r path; do
-    [ -n "$path" ] && [ -f "$path" ] || continue
+    if [ -z "$path" ] || [ ! -f "$path" ]; then continue; fi
     probe=$path
     if [ "$dry_run" -eq 1 ]; then
       # Nothing was taken out yet: judge a copy with the kit's block and hooks taken out.

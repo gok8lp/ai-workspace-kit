@@ -22,7 +22,7 @@ mcp/team-board/
 | `inbox` | `who=""`, `unread_only=true`, `limit=20` | messages to `who` and to `all`, oldest first; marked read for `who` |
 | `reply` | `message_id`, `text`, `sender=""` | answer to the original sender, same topic |
 | `topics` | none | topic, message count, last time, participants |
-| `brain_search` | `query`, `limit=5` | `beyin.py context` results, or plain text search results |
+| `brain_search` | `query`, `limit=5` | plain text search results, plus `facts` from `hafiza facts search` when hafiza is installed |
 | `read_note` | `path` (vault-relative) | note text |
 
 Names are 1-40 letters, digits, `_`, `.` or `-`. `all` is the broadcast name. The client's own name comes from `--who`; `sender` exists for sub-agents without their own registration.
@@ -30,7 +30,7 @@ Names are 1-40 letters, digits, `_`, `.` or `-`. `all` is the broadcast name. Th
 ### Data and privacy
 - Database: `~/.local/share/team-board/team.db` (mode 600), or `--db` / `TEAM_BOARD_DB`.
 - Messages older than 90 days are deleted when the server starts and on every send.
-- `read_note` and `brain_search` refuse: paths outside the vault (also through symlinks), the `.claude`, `.git`, `_archive`, `_arsiv`, `receipts` and `claude-memory` folders, files other than `.md` / `.txt`, and notes whose front matter says `remote_allowed: false` or `visibility: private`.
+- `read_note` and `brain_search` refuse: paths outside the vault (also through symlinks), the `.claude`, `.git`, `_archive`, `_arsiv` and `claude-memory` folders, files other than `.md` / `.txt`, and notes whose front matter says `remote_allowed: false` or `visibility: private`.
 - Remember that whatever an agent reads is sent to that agent's provider.
 
 ### Registration

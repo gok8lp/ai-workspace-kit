@@ -7,7 +7,7 @@ Write down which part of the setup needs which other part, so nobody stops or mo
 | `brain-sync` -> git remote of the vault | vault sync between devices | `python3 <vault>/.agents/skills/brain-sync/scripts/check.py --short` |
 | `ai-limits` -> `codexbar` CLI | quota data for model choice | `ai-limits --refresh` shows percentages, not errors |
 | Skill links (below) | shared skill source | `skill-sync --check` prints `total missing: 0, broken: 0, indirect: 0` |
-| Claude hooks -> vault scripts | router, leader guard, brain bridge | `python3 scripts/merge_hooks.py --check` in the kit, then start a Claude session |
+| Claude hooks -> vault scripts | router, leader guard, hafiza hooks | `python3 scripts/merge_hooks.py --check` in the kit, then start a Claude session |
 | `team-board` MCP -> SQLite file | shared messages | `claude mcp list` shows `team-board` connected |
 
 ```text

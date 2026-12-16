@@ -16,7 +16,7 @@
 <text x="30" y="341.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">Hooks</text>
 <rect x="185.0" y="308" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="310.0" y="333.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Skill router</text><text x="310.0" y="351.0" text-anchor="middle" font-size="12" fill="#5b6872">suggests a skill per request</text>
 <rect x="475.0" y="308" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="600.0" y="333.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Leader guard</text><text x="600.0" y="351.0" text-anchor="middle" font-size="12" fill="#5b6872">blocks leader edits, delegate</text>
-<rect x="765.0" y="308" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="890.0" y="333.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">Brain bridge</text><text x="890.0" y="351.0" text-anchor="middle" font-size="12" fill="#5b6872">links sessions to the vault</text>
+<rect x="765.0" y="308" width="250" height="56" rx="6" fill="#fff" stroke="#2f5d8a" stroke-width="1.5"/><text x="890.0" y="333.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">hafiza memory hooks</text><text x="890.0" y="351.0" text-anchor="middle" font-size="12" fill="#5b6872">topic map at session start</text>
 <path d="M600,382 V407" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
 <rect x="185" y="410" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
 <text x="30" y="459.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">Capabilities</text>
@@ -26,10 +26,10 @@
 <path d="M600,500 V525" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
 <rect x="185" y="528" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
 <text x="30" y="577.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">Second-brain vault</text>
-<rect x="195.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="285.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">companion</text><text x="285.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">personal notes</text>
+<rect x="195.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="285.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">memory</text><text x="285.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">topics, sessions, profile</text>
 <rect x="405.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="495.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">knowledge</text><text x="495.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">durable notes</text>
 <rect x="615.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="705.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">reports</text><text x="705.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">one per finished task</text>
-<rect x="825.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="915.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">receipts</text><text x="915.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">proof of finished work</text>
+<rect x="825.0" y="544" width="180" height="56" rx="6" fill="#fff" stroke="#2a7f72" stroke-width="1.5"/><text x="915.0" y="569.0" text-anchor="middle" font-size="14" font-weight="600" fill="#1f2a33">tasks</text><text x="915.0" y="587.0" text-anchor="middle" font-size="12" fill="#5b6872">open work, one line each</text>
 <path d="M600,618 V643" fill="none" stroke="#5b6872" stroke-width="1.5" marker-end="url(#ar)"/>
 <rect x="185" y="646" width="830" height="88" rx="8" fill="#eff2f5" stroke="#d3d9df"/>
 <text x="30" y="695.0" text-anchor="start" font-size="13" font-weight="600" fill="#1f2a33">Git sync</text>

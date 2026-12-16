@@ -23,9 +23,9 @@ cd ai-workspace-kit
 
 ## インストールで変わること
 
-- セカンドブレイン vault が作成されます：companion ノート、`knowledge/`、`reports/`、レシート。
+- セカンドブレイン vault が作成されます：メモリーノート（`memory/`）、`knowledge/`、`reports/`。
 - 独自の skills（skill-manager、ai-team、agent-orchestration、original-work、brain-maintenance、brain-sync、team-board）が入り、サードパーティの skills は配布元からダウンロードされます。
-- hooks（skill router、leader guard、brain bridge）とローカル MCP サーバー（context7、team-board：ローカル SQLite のメッセージボード）が登録されます。
+- hooks（skill router、leader guard、hafiza）とローカル MCP サーバー（context7、team-board：ローカル SQLite のメッセージボード）が登録されます。
 - bin にスクリプトが追加されます：brain-search、skill-sync、ai-limits、brain-maintenance。
 - 作業ルールが適用されます：バックアップ → 変更 → 検証 → ロールバック、レポートは必須。git 同期は任意です。
 

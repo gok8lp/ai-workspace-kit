@@ -1,4 +1,4 @@
-"""Pure text planning: which Last-Session cards and Threads lines move to the archive.
+"""Pure text planning: which session cards and topic lines move to the archive.
 
 Nothing here touches the disk. Every function returns the new text plus the exact text
 to append to each archive file; the moved text is byte-for-byte what was removed.
@@ -71,7 +71,7 @@ def _with_newline(text):
     return text if text.endswith('\n') else text + '\n'
 
 
-def last_session(text, budget, target_ratio, name='Last-Session.md'):
+def sessions(text, budget, target_ratio, name='Sessions.md'):
     """Keep the newest cards that fit target_ratio*budget (always at least one); move the rest."""
     target = int(budget * target_ratio)
     plan = Plan(name, len(text), len(text), text, source=text)
@@ -107,7 +107,7 @@ def last_session(text, budget, target_ratio, name='Last-Session.md'):
 
 
 def _entries(lines):
-    """Group a thread body into entries: a top-level bullet plus its indented continuation lines."""
+    """Group a topic card body into entries: a top-level bullet plus its indented continuation lines."""
     entries = []
     for line, fenced in lines:
         if entries and (fenced or (line[:1] in ' \t' and line.strip())):
@@ -157,25 +157,25 @@ def _old_entries(entries, keep_log):
     return move
 
 
-def threads(text, budget, warn_ratio, markers, keep_log, today, name='Threads.md'):
-    """Archive closed threads whole, and old dated Status/Next/log lines of open threads."""
+def topics(text, budget, warn_ratio, markers, keep_log, today, name='Topics.md'):
+    """Archive closed topic cards whole, and old dated Status/Next/log lines of open ones."""
     plan = Plan(name, len(text), len(text), text, source=text)
     if len(text) <= int(budget * warn_ratio):
         return plan
     out, chunks, closed_n, lines_n = [], [], 0, 0
-    section_closed, thread = False, None
+    section_closed, card = False, None
 
     def flush():
         nonlocal closed_n, lines_n
-        if thread is None:
+        if card is None:
             return
-        heading, body = thread[0][0], thread[1:]
+        heading, body = card[0][0], card[1:]
         entries = _entries(body)
         label = heading.strip().replace('--', '-')
         if _closed(heading, entries, markers, section_closed):
             closed_n += 1
-            chunks.append(f'<!-- context-guard: closed thread moved from {name} on {today}: {label} -->\n'
-                          + _with_newline(''.join(l for l, _ in thread)))
+            chunks.append(f'<!-- context-guard: closed topic moved from {name} on {today}: {label} -->\n'
+                          + _with_newline(''.join(l for l, _ in card)))
             return
         move = _old_entries(entries, keep_log)
         out.append(heading)
@@ -190,24 +190,24 @@ def threads(text, budget, warn_ratio, markers, keep_log, today, name='Threads.md
     for line, fenced in _lines(text):
         if not fenced and line.startswith('### '):
             flush()
-            thread = [(line, fenced)]
+            card = [(line, fenced)]
         elif not fenced and line.startswith(('## ', '# ')):
             flush()
-            thread = None
+            card = None
             section_closed = line.startswith('## ') and bool(CLOSED_SECTION.search(fold(line)))
             out.append(line)
-        elif thread is not None:
-            thread.append((line, fenced))
+        elif card is not None:
+            card.append((line, fenced))
         else:
             out.append(line)
     flush()
     if not chunks:
-        plan.note = 'no closed threads or older dated lines; rewrite by hand' if len(text) > budget else ''
+        plan.note = 'no closed topics or older dated lines; rewrite by hand' if len(text) > budget else ''
         return plan
     plan.text = ''.join(out)
     plan.after = len(plan.text)
-    plan.archive = {f'{name[:-3]}-{today[:7]}.md': ''.join(chunks)}  # Threads-YYYY-MM.md, month of the move
-    plan.moved = {'closed_threads': closed_n, 'old_lines': lines_n}
+    plan.archive = {f'{name[:-3]}-{today[:7]}.md': ''.join(chunks)}  # Topics-YYYY-MM.md, month of the move
+    plan.moved = {'closed_topics': closed_n, 'old_lines': lines_n}
     if plan.after > budget:
-        plan.note = 'still over budget after moving history; rewrite open threads by hand'
+        plan.note = 'still over budget after moving history; rewrite open topic cards by hand'
     return plan

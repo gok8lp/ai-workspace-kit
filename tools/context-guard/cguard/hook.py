@@ -42,9 +42,9 @@ def reason(res):
     bad = ', '.join(f'{f["name"]} {f["chars"]}/{f["budget"]}' for f in res['files'] if f['status'] == 'over')
     return (f'context-guard: the opening context is over budget ({o["chars"]}/{o["budget"]} chars'
             + (f'; {bad}' if bad else '') + '). '
-            'Before you finish: run `context-guard fix` (moves old Last-Session cards and Threads history '
-            'to the archive, deletes nothing), or shorten your Last-Session card and update Threads in place '
-            'instead of appending. Core/Rules/Journal are edited by hand only. '
+            'Before you finish: run `context-guard fix` (moves old session cards and topic history '
+            'to the archive, deletes nothing), or shorten your session card and update the topic card in place '
+            'instead of appending. Profile/Rules/Log are edited by hand only. '
             'This reminder appears once per session.')
 
 
@@ -69,7 +69,7 @@ def run(cfg, event, vault_arg=None, fmt='text', stdin=None):
         payload = {}
     try:
         vault = config.vault_path(cfg, vault_arg)
-        res = check.run(cfg, vault, doctor_timeout=3)  # the client gives a hook about 5 s
+        res = check.run(cfg, vault)
         if event == 'Stop':
             return json.dumps(stop(res, payload), ensure_ascii=False)
         line = check.summary_line(res)

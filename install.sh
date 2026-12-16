@@ -488,7 +488,7 @@ install_context_guard() {
     say "[dry-run] write $CG_CONFIG (vault = $vault)"
   else
     mkdir -p "$(dirname "$CG_CONFIG")"
-    printf '# context-guard budgets. Defaults and all keys: %s/budgets.toml\n[companion]\nvault = %s\n' \
+    printf '# context-guard budgets. Defaults and all keys: %s/budgets.toml\n[notes]\nvault = %s\n' \
       "$CG_HOME" "$(toml_string "$vault")" >"$CG_CONFIG"
     cg_config_sha=$(sha256 "$CG_CONFIG")
     say "wrote: $CG_CONFIG"

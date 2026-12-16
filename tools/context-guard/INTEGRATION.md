@@ -18,7 +18,7 @@ chmod +x "$CG_HOME/context_guard.py" "$CG_HOME/schedulers/context-guard-weekly.s
 ln -sf "$CG_HOME/context_guard.py" "$HOME/.local/bin/context-guard"
 # User budgets: created once, never overwritten (only changed keys are needed).
 [ -f "$HOME/.config/context-guard/budgets.toml" ] || \
-  printf '[companion]\nvault = "%s"\n' "$VAULT_DIR" > "$HOME/.config/context-guard/budgets.toml"
+  printf '[notes]\nvault = "%s"\n' "$VAULT_DIR" > "$HOME/.config/context-guard/budgets.toml"
 # Skill for agents
 mkdir -p "$HOME/.claude/skills" && cp -R "$KIT_DIR/skills/context-budget" "$HOME/.claude/skills/"
 # Optional weekly timer (Linux, systemd user)
@@ -52,8 +52,7 @@ Merge into the existing `hooks` object; do not replace other hooks.
 ```
 
 - **SessionStart** prints one line, e.g. `context: 7.2k/8k ok` or
-  `context: 11.2k/8k over (Core 130%, Threads 150%); opening clips Core, Threads; run context-guard fix`
-  (`(estimated)` is added when the vault has no beyin doctor data).
+  `context: 11.2k/8k over (Profile 130%, Topics 150%); opening clips Profile, Topics (estimated); run context-guard fix`.
   Claude Code adds SessionStart stdout to the context. `--format json` prints
   `{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"..."}}` instead.
 - **Stop** reads the hook JSON on stdin. When the budget is **over** (exit level 2) it prints
@@ -88,16 +87,15 @@ fields in place of `session_id` / `stop_hook_active`.
 
 ## 4. Vault discovery
 
-`--vault`, else `$CONTEXT_GUARD_VAULT`, else `[companion] vault`. Inside the vault the companion folder is
-`[companion] dir` if set, else the vault itself (if it holds Core.md + Last-Session.md), else the single
-`*Companion*` folder, else the single folder one or two levels down that holds Core.md + Last-Session.md.
-Several matches stop with a message: set `[companion] dir` (`beyin.py doctor` names it for avenoxbeyin vaults).
+`--vault`, else `$CONTEXT_GUARD_VAULT`, else `[notes] vault`. Inside the vault the notes folder is
+`[notes] dir` (default `memory`), else the vault itself if it holds Profile.md + Sessions.md. Otherwise the
+command stops with a message: run the kit's install.sh, or set `[notes] dir`.
 
 ## 5. README snippet
 
 > **context-guard** keeps the notes your AI client loads at session start inside a budget.
 > `context-guard check` measures them (exit 0 ok / 1 warn / 2 over); `context-guard fix` moves old
-> Last-Session cards and Threads history into the archive folder without deleting a line (backup first,
+> session cards and topic history into the archive folder without deleting a line (backup first,
 > automatic rollback). Details: [docs/context-budget.md](docs/context-budget.md).
 
 ## 6. Exit codes

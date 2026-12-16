@@ -4,44 +4,38 @@
 
 [limits]
 hook_hard_limit = 10000   # Claude Code cuts hook-added context at 10,000 characters
-opening_total = 8000      # all companion notes together at session start
+opening_total = 8000      # all memory notes together at session start
 warn_ratio = 0.85         # above 85% of a budget = warn
 chars_per_token = 3.5     # rough token estimate
 
-[companion]
+[notes]
 vault = ""                # empty = --vault or CONTEXT_GUARD_VAULT
-dir = ""                  # empty = auto-detect ("*Companion*" folder, or a folder with Core.md + Last-Session.md)
-archive_dir = "Archive"   # created inside the companion folder when none of the candidates exists
+dir = "memory"            # the notes folder inside the vault (falls back to the vault itself if it holds Profile.md + Sessions.md)
+archive_dir = "Archive"   # created inside the notes folder when none of the candidates exists
 # An existing archive folder with one of these names is used instead (case-insensitive, first match wins).
 archive_dir_candidates = ["Arşiv", "Archive", "Arsiv", "_arsiv", "_archive"]
-# Load order at session start. Without beyin doctor data, the estimated cut fills the 10k in this order.
-priority = ["Rules", "Core", "Threads", "Last-Session", "Journal"]
+# Load order at session start. The estimated cut fills the 10k in this order.
+priority = ["Rules", "Profile", "Topics", "Sessions", "Log"]
 
-[companion.files.Rules]
+[notes.files.Rules]
 budget = 800
-names = ["Rules.md", "Kurallar.md"]
+names = ["Rules.md"]
 
-[companion.files.Core]
+[notes.files.Profile]
 budget = 2500
-names = ["Core.md"]
+names = ["Profile.md"]
 
-[companion.files.Threads]
+[notes.files.Topics]
 budget = 2000
-names = ["Threads.md"]
+names = ["Topics.md"]
 
-[companion.files.Last-Session]
+[notes.files.Sessions]
 budget = 1500
-names = ["Last-Session.md"]
+names = ["Sessions.md"]
 
-[companion.files.Journal]
+[notes.files.Log]
 budget = 400
-names = ["Journal.md"]
-
-[beyin]
-# Vaults with avenoxbeyin's beyin.py: read what the opening really shows from
-# "beyin.py doctor --json" (companion_opening). Without it, check estimates the cut.
-use_doctor = true
-doctor_timeout = 20       # seconds; the hook uses at most 3
+names = ["Log.md"]
 
 [instructions]
 total = 8000
@@ -55,7 +49,6 @@ max_lines = 150           # Claude Code loads only the first 200 lines of MEMORY
 claude_projects = "~/.claude/projects"
 
 [fix]
-use_beyin_compact = true  # run "beyin.py companion-compact" first when the vault has beyin.py
-target_ratio = 0.85       # fix shrinks Last-Session to this share of its budget
-threads_keep_log_entries = 2
+target_ratio = 0.85       # fix shrinks Sessions.md to this share of its budget
+topics_keep_log_entries = 2
 closed_markers = ["closed", "done", "kapandı", "bitti"]

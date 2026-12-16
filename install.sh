@@ -25,7 +25,7 @@ BIN_DIR="$HOME/.local/bin"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 # layered-agent-memory, the memory engine (`hafiza`). Bump HAFIZA_REF to update it.
 HAFIZA_REPO="${AI_KIT_HAFIZA_REPO:-https://github.com/gok8lp/layered-agent-memory.git}"
-HAFIZA_REF="cbea2b962df831078362a9636e787516959819ff"
+HAFIZA_REF="fc370ca8d70f595038da40d76d50953c2ad53493"
 HAFIZA_HOME="$HOME/.local/share/layered-agent-memory"
 HAFIZA_CONF="$HOME/.config/hafiza/env"
 OWN_SKILLS="skill-manager ai-team agent-orchestration original-work brain-maintenance brain-sync team-board context-budget"
@@ -227,7 +227,7 @@ install_hafiza() {
     else
       say "[dry-run] fetch $HAFIZA_REPO at $HAFIZA_REF -> $copy, run its install.sh --vault $vault"
     fi
-    say "[dry-run] set HAFIZA_MEMORY_DIR=memory (and HAFIZA_COMPANION=memory) in $HAFIZA_CONF"
+    say "[dry-run] set HAFIZA_MEMORY_DIR=memory in $HAFIZA_CONF"
     return 0
   fi
   if [ -z "$src" ] && [ -f "$HAFIZA_HOME/hafiza/hafiza.py" ] && [ -f "$copy/.kit-ref" ] &&
@@ -274,10 +274,10 @@ fetch_hafiza() {
   say "layered-agent-memory source: $copy"
 }
 
-# hafiza reads Topics.md / Sessions.md from <vault>/memory. Older hafiza versions read HAFIZA_COMPANION.
+# hafiza reads Topics.md / Sessions.md from <vault>/memory.
 set_hafiza_layout() {
   [ -f "$HAFIZA_CONF" ] || return 0
-  if grep -qx 'HAFIZA_MEMORY_DIR=memory' "$HAFIZA_CONF" && grep -qx 'HAFIZA_COMPANION=memory' "$HAFIZA_CONF"; then
+  if grep -qx 'HAFIZA_MEMORY_DIR=memory' "$HAFIZA_CONF"; then
     say "unchanged: $HAFIZA_CONF"
     return 0
   fi
@@ -287,9 +287,8 @@ import sys
 from pathlib import Path
 
 path = Path(sys.argv[1])
-keys = ("HAFIZA_MEMORY_DIR", "HAFIZA_COMPANION")
-lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.split("=", 1)[0] not in keys]
-lines += [f"{key}=memory" for key in keys]
+lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.split("=", 1)[0] != "HAFIZA_MEMORY_DIR"]
+lines.append("HAFIZA_MEMORY_DIR=memory")
 path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 PY
   say "wrote: $HAFIZA_CONF (HAFIZA_MEMORY_DIR=memory)"

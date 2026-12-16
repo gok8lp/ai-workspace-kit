@@ -89,7 +89,7 @@ def run_hafiza(vault, *args):
     command = shutil.which("hafiza")
     if not command:
         return None
-    env = dict(os.environ, HAFIZA_VAULT=str(vault), HAFIZA_MEMORY_DIR="memory", HAFIZA_COMPANION="memory")
+    env = dict(os.environ, HAFIZA_VAULT=str(vault), HAFIZA_MEMORY_DIR="memory")
     try:
         result = subprocess.run([command, *args], capture_output=True, text=True, timeout=120, env=env)
     except (OSError, subprocess.SubprocessError):

@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 __HOME__/.local/share/layered-agent-memory/hafiza/acilis.py --hook claude",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 __HOME__/.local/share/layered-agent-memory/hafiza/baglam_bekci.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 __HOME__/.local/share/layered-agent-memory/hafiza/bitti_bildir.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

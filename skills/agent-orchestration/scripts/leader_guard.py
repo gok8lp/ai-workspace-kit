@@ -8,7 +8,7 @@ and then starts writing code itself. This hook stops that drift mechanically.
   "leader mode off" turns it off.
 - PreToolUse (Edit|Write|NotebookEdit): in leader mode the MAIN agent may only edit allowed places.
   Sub-agents (hook input with agent_id) are free.
-Allowed places: the vault's reports, knowledge, tasks, receipts and companion folders, plans,
+Allowed places: the vault's reports, knowledge, tasks, memory and plans folders,
 Claude memory and temporary folders.
 Vault: $AI_KIT_VAULT, otherwise the vault this script lives in
 (<vault>/.agents/skills/agent-orchestration/scripts/leader_guard.py).
@@ -29,7 +29,7 @@ TURN_ON = re.compile(
     r"|ana ajans[ıi]n|lider(\s+modu)?\s*(ol|sen|ac|aç)|sen\s+lider|orkestre\s+et|ekip\s+lideri"
     r"|alt(taki)?(lere|\s+ajanlara)\s+(i[sş]|g[öo]rev)\s+ver)", re.I)
 TURN_OFF = re.compile(r"(leader\s+mode\s+off|turn\s+off\s+leader\s+mode|lider\s+modu(nu)?\s+kapat)", re.I)
-VAULT_PARTS = ("reports", "knowledge", "tasks", "receipts", "plans")
+VAULT_PARTS = ("reports", "knowledge", "tasks", "memory", "plans")
 ALLOWED_ANYWHERE = ("/.claude/projects/", "/plans/", "/scratchpad/")
 
 
@@ -64,8 +64,7 @@ def inside_vault_part(path, vault):
     if not path.startswith(vault + os.sep):
         return False
     first = path[len(vault) + 1:].split(os.sep, 1)[0]
-    # The upstream companion folder name ends with "Companion".
-    return first in VAULT_PARTS or first.endswith("Companion")
+    return first in VAULT_PARTS
 
 
 def is_allowed(path):

@@ -26,7 +26,7 @@ The leader is the main session the user talks to; it can be Claude, Codex or Gem
 - "It is small, I will do it", "the agent is slow", "it is faster" are not reasons.
 - If a sub-agent fails, do not repeat the same method; resend with another model or setting. If two different agents fail, tell the user, or do it yourself and write the reason in the report.
 - End every leader answer with: `Lanes sent: N / edits I made myself: M`.
-- **Mechanical guard in Claude Code:** `scripts/leader_guard.py` runs as a `UserPromptSubmit` and `PreToolUse` (Edit|Write|NotebookEdit) hook. Phrases like "you are the lead", "leader mode on", "orchestrate", "team lead" (and Turkish "lider ol", "orkestre et") turn on leader mode for that session for 12 hours. It then denies the main agent's edits outside allowed places (the vault's reports, knowledge, tasks, receipts and companion folders, plans, Claude memory, /tmp, scratchpad). Sub-agents (hook input has `agent_id`) are free. "leader mode off" (or "lider modu kapat") turns it off. Log: `~/.local/state/leader-guard/events.log`.
+- **Mechanical guard in Claude Code:** `scripts/leader_guard.py` runs as a `UserPromptSubmit` and `PreToolUse` (Edit|Write|NotebookEdit) hook. Phrases like "you are the lead", "leader mode on", "orchestrate", "team lead" (and Turkish "lider ol", "orkestre et") turn on leader mode for that session for 12 hours. It then denies the main agent's edits outside allowed places (the vault's reports, knowledge, tasks and memory folders, plans, Claude memory, /tmp, scratchpad). Sub-agents (hook input has `agent_id`) are free. "leader mode off" (or "lider modu kapat") turns it off. Log: `~/.local/state/leader-guard/events.log`.
 - **Codex / Gemini as leader have no mechanical guard;** follow the same rule by self-control.
 
 ## 2. Check quota first, let the script pick the model
@@ -88,7 +88,7 @@ Codex models follow instructions to the letter: give them clear, step-by-step ta
 3. **Build:** send the work inside the approved scope. Ask before anything outside it. For critical work follow the backup rules in the workspace `AGENTS.md`.
 4. **Delivery:** **"Done" is a claim.** Do not accept delivery without full changed paths, a diff summary, a verify command **with its real output**, failures and remaining risks.
 5. **Check:** a fresh, **read-only** checker different from the builder verifies sources and tests on its own; it does not rely on the builder's summary. It gives pass/fail and evidence for each criterion. The builder fixes problems; the changed result is checked again. The check call also passes the quota gate.
-6. **Report / handoff:** use the [report schema](references/report-schema.md); about 30 lines with findings, file:line, evidence, decisions needed and uncertainty. A finished lane stops and does not create new work. **At the end, write to the brain:** the end steps in the workspace `AGENTS.md` (report under `<vault>/reports/`, one line in `knowledge/reports-index.md`, lasting decisions in `knowledge/decisions.md`, lessons in `knowledge/lessons.md`, session card, receipt last). Secrets, passwords, tokens, `.env` never go into the brain.
+6. **Report / handoff:** use the [report schema](references/report-schema.md); about 30 lines with findings, file:line, evidence, decisions needed and uncertainty. A finished lane stops and does not create new work. **At the end, write to the brain:** the end steps in the workspace `AGENTS.md` (report under `<vault>/reports/`, one line in `knowledge/reports-index.md`, lasting decisions in `knowledge/decisions.md`, lessons in `knowledge/lessons.md`, a session card at the top of `memory/Sessions.md`). Secrets, passwords, tokens, `.env` never go into the brain.
 
 ## 6. Liveness, time limits and stopping
 The [stdlib fleet supervisor](scripts/fleet.py) records PID, start time, log path, timeout and result for each lane in atomic JSON. Check its options with `--help` first:
@@ -105,7 +105,7 @@ python3 scripts/fleet.py stop --name review --log-dir /tmp/fleet
 - Tests: `python3 -m pytest scripts` or `python3 scripts/test_fleet.py`.
 
 ## 7. Handoffs and unfinished work
-Use the [handoff template](references/handoff-template.md): finished work, touched files, verification, remaining criteria, blockers and the next step. Open handoffs and unfinished work as brain tasks: `python3 <vault>/beyin.py --vault <vault> task-create --file <json>`. 80-90% done is not a reason to close.
+Use the [handoff template](references/handoff-template.md): finished work, touched files, verification, remaining criteria, blockers and the next step. Write open handoffs and unfinished work as a topic card in `<vault>/memory/Topics.md` or a line in `<vault>/knowledge/tasks.md`. 80-90% done is not a reason to close.
 
 ## 8. Review by area
 - Split the review into concrete areas (data, backend, UI, security, operations); keep separate acceptance criteria for each.

@@ -1,26 +1,24 @@
 #!/usr/bin/env python3
-"""Finish guard: if files changed but the brain has no new receipt, send the session back once.
+"""Finish guard: if files changed but the session left no record in the vault, send it back once.
 
+A record is a session card in <vault>/memory/Sessions.md or a report in <vault>/reports/: the
+session counts as recorded when one of them was modified after the session started.
 Runs as a Stop hook (and SessionStart, to remember the start time) for Codex and
-Gemini / Antigravity. Claude Code does not need it: the upstream brain bridge does the same job.
-On any error it lets the session stop (fail open).
+Gemini / Antigravity. On any error it lets the session stop (fail open).
 
 Environment:
   AI_KIT_VAULT          vault path (default: the vault this script lives in)
   AI_KIT_WORKSPACE      workspace folder (default: read from ~/.config/ai-workspace-kit/config.env)
   FINISH_GUARD_ROOTS    colon separated folders where the guard is active
                         (default: workspace, vault and ~/Projects)
-  FINISH_GUARD_DB       brain receipt database (default: newest ~/.local/state/beyin-v3/*/memory.sqlite3)
 """
 
 import argparse
 import json
 import os
 import re
-import sqlite3
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 SKIPPED_DIRS = {".git", "node_modules", "build", ".gradle", "__pycache__", ".venv"}
@@ -59,12 +57,6 @@ def instructions_path():
     candidates = [Path(workspace) / "ONBOARDING.md"] if workspace else []
     candidates.append(vault_path() / "AGENTS.md")
     return str(next((c for c in candidates if c.exists()), candidates[-1]))
-
-
-def default_db():
-    candidates = sorted(Path("~/.local/state/beyin-v3").expanduser().glob("*/memory.sqlite3"),
-                        key=lambda p: p.stat().st_mtime, reverse=True)
-    return str(candidates[0]) if candidates else ""
 
 
 def field(data, *names):
@@ -126,27 +118,22 @@ def changed_files(cwd, since):
     return found
 
 
-def new_receipt(payload, since):
-    try:
-        created = datetime.fromisoformat(json.loads(payload)["created_at"])
-        created = created if created.tzinfo else created.replace(tzinfo=timezone.utc)
-        return created.timestamp() >= since
-    except Exception:
-        return False
+def newest_record(vault):
+    """Newest modification time of the session log and the reports, or None if neither exists."""
+    sessions = vault / "memory" / "Sessions.md"
+    reports = vault / "reports"
+    times = [mtime(sessions)] if sessions.is_file() else []
+    if reports.is_dir():
+        times += [mtime(os.path.join(folder, name)) for folder, _, files in os.walk(reports) for name in files]
+        times.append(mtime(reports))
+    return max(times) if times else None
 
 
-def has_receipt(since):
-    """True when a receipt newer than `since` exists. Missing DB or any error also gives True."""
-    path = Path(os.environ.get("FINISH_GUARD_DB") or default_db()).expanduser()
-    if not str(path) or not path.is_file():
-        return True
+def has_record(since):
+    """True when a session card or report was written after `since`. No vault notes or any error: True."""
     try:
-        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-        try:
-            rows = connection.execute("SELECT payload FROM receipts").fetchall()
-        finally:
-            connection.close()
-        return any(new_receipt(row[0], since) for row in rows)
+        newest = newest_record(vault_path())
+        return newest is None or newest > since
     except Exception:
         return True
 
@@ -154,13 +141,11 @@ def has_receipt(since):
 def reminder(harness, session, paths):
     vault = vault_path()
     return (
-        f"Finish guard: files changed in this session ({', '.join(paths)}) but the brain has no record. "
-        f"Follow the end steps in {instructions_path()} (for meaningful work: report + a line in "
-        "knowledge/reports-index.md + session card) and write a receipt last: "
-        f"python3 {vault}/beyin.py --vault {vault} receipt --harness {harness} "
-        f"--session {session[:24]} --event-id <short-name> --summary \"<what was done>\" "
-        "--ref knowledge/reports-index.md. If these were test files, or the sandbox cannot write, "
-        "say so in one sentence and finish."
+        f"Finish guard: files changed in this session ({', '.join(paths)}) but the vault has no record. "
+        f"Follow the end steps in {instructions_path()}: for meaningful work a report in {vault}/reports/, "
+        "a line in knowledge/reports-index.md and a session card at the top of "
+        f"{vault}/memory/Sessions.md (heading: ## YYYY-MM-DD HH:MM · <label> · {harness}-{session[:12]}). "
+        "If these were test files, or the sandbox cannot write, say so in one sentence and finish."
     )
 
 
@@ -176,7 +161,7 @@ def paths_to_block(data, state):
     if not cwd or not inside_roots(cwd):
         return None
     paths = changed_files(cwd, state["start"])
-    if not paths or has_receipt(state["start"]):
+    if not paths or has_record(state["start"]):
         return None
     return paths
 

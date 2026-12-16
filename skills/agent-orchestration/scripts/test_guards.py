@@ -5,13 +5,11 @@ Run: python3 -m pytest scripts   (or python3 -m unittest discover scripts)
 
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -83,13 +81,16 @@ class FinishGuardTest(unittest.TestCase):
         self.root = self.home / "root"
         self.project = self.root / "project"
         self.project.mkdir(parents=True)
-        self.db = self.home / "memory.sqlite3"
-        connection = sqlite3.connect(self.db)
-        connection.execute("CREATE TABLE receipts (payload TEXT)")
-        connection.commit()
-        connection.close()
-        self.env = dict(os.environ, HOME=str(self.home), FINISH_GUARD_DB=str(self.db),
-                        FINISH_GUARD_ROOTS=str(self.root), AI_KIT_VAULT=str(self.home / "vault"))
+        self.vault = self.home / "vault"
+        (self.vault / "memory").mkdir(parents=True)
+        (self.vault / "reports").mkdir()
+        self.sessions = self.vault / "memory" / "Sessions.md"
+        self.sessions.write_text("# Sessions\n")
+        old = time.time() - 3600
+        for path in (self.sessions, self.vault / "reports"):
+            os.utime(path, (old, old))
+        self.env = dict(os.environ, HOME=str(self.home), FINISH_GUARD_ROOTS=str(self.root),
+                        AI_KIT_VAULT=str(self.vault))
 
     def call(self, harness, event, cwd=None):
         if harness == "codex":
@@ -103,31 +104,38 @@ class FinishGuardTest(unittest.TestCase):
         time.sleep(0.05)
         (self.project / "new.txt").write_text("x")
 
-    def add_receipt(self):
-        connection = sqlite3.connect(self.db)
-        connection.execute("INSERT INTO receipts VALUES (?)",
-                           (json.dumps({"created_at": datetime.now(timezone.utc).isoformat()}),))
-        connection.commit()
-        connection.close()
+    def add_session_card(self):
+        with self.sessions.open("a") as handle:
+            handle.write("## 2026-01-01 10:00 · test · s1\n")
 
     def test_no_change_allows(self):
         self.call("codex", "SessionStart")
         self.assertEqual(self.call("codex", "Stop"), {})
 
-    def test_codex_change_without_receipt_blocks_once(self):
+    def test_codex_change_without_record_blocks_once(self):
         self.start_and_change("codex")
         out = self.call("codex", "Stop")
         self.assertEqual(out["decision"], "block")
-        self.assertIn("receipt", out["reason"])
+        self.assertIn("memory/Sessions.md", out["reason"])
         self.assertEqual(self.call("codex", "Stop"), {})
 
-    def test_agy_change_without_receipt_continues(self):
+    def test_agy_change_without_record_continues(self):
         self.start_and_change("antigravity")
         self.assertEqual(self.call("antigravity", "Stop")["decision"], "continue")
 
-    def test_receipt_allows(self):
+    def test_session_card_allows(self):
         self.start_and_change("codex")
-        self.add_receipt()
+        self.add_session_card()
+        self.assertEqual(self.call("codex", "Stop"), {})
+
+    def test_report_allows(self):
+        self.start_and_change("codex")
+        (self.vault / "reports" / "2026-01-01-test.md").write_text("# Report\n")
+        self.assertEqual(self.call("codex", "Stop"), {})
+
+    def test_vault_without_notes_allows(self):
+        self.env["AI_KIT_VAULT"] = str(self.home / "no-vault")
+        self.start_and_change("codex")
         self.assertEqual(self.call("codex", "Stop"), {})
 
     def test_outside_roots_allows(self):

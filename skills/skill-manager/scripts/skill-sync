@@ -7,8 +7,6 @@
 # - Real folders (not symlinks) in a target are never touched.
 # - Indirect link (resolves to the vault skill through a chain): turned into a direct link.
 # - Broken link: renamed to <path>.broken-<date> (not deleted), then a correct link is made.
-# - Upstream brain skills (beyin*) only make sense in the vault; they are linked for Claude and
-#   Gemini only.
 #
 # Vault: $AI_KIT_VAULT, otherwise found from this script's place
 # (<vault>/.agents/skills/skill-manager/scripts/skill-sync).
@@ -33,23 +31,6 @@ broken=0
 indirect=0
 stamp=$(date +%Y%m%d-%H%M%S)
 
-skip_for_target() {
-  # Brain skills only go to Claude and Gemini (they can read the vault path).
-  local name=$1 target=$2
-  case "$name" in
-    beyin*) ;;
-    *) return 1 ;;
-  esac
-  # The Claude folder can be anywhere through $CLAUDE_CONFIG_DIR, so it is compared as a whole.
-  if [ "$target" = "$CLAUDE_TARGET" ] || [ "$target" = "$GEMINI_TARGET" ]; then
-    return 1
-  fi
-  case "$target" in
-    */.claude*/skills | */.gemini/config/skills) return 1 ;;
-  esac
-  return 0
-}
-
 if [ ! -d "$SOURCE" ]; then
   echo "skill-sync: no skill folder at $SOURCE (set AI_KIT_VAULT)" >&2
   exit 1
@@ -69,9 +50,6 @@ for skill in "$SOURCE"/*/; do
   name=$(basename "$skill")
   [ -f "$skill/SKILL.md" ] || continue
   for target in $TARGETS; do
-    if skip_for_target "$name" "$target"; then
-      continue
-    fi
     path="$target/$name"
 
     if [ -L "$path" ] && [ ! -e "$path" ]; then

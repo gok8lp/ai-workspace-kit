@@ -161,16 +161,6 @@ class BrainSyncTest(unittest.TestCase):
         self.assertEqual(self.run_script("sync.py").returncode, 0)
         self.assertNotIn(name, git(self.remote, "-c", "core.quotepath=off", "ls-tree", "--name-only", "main"))
 
-    def test_index_is_refreshed_when_commits_arrive(self):
-        (self.vault / "beyin.py").write_text(
-            "import pathlib, sys\npathlib.Path(sys.argv[2], 'refreshed').write_text('1')\n")
-        (self.vault / ".gitignore").write_text("refreshed\n")
-        self.assertEqual(self.run_script("sync.py").returncode, 0)
-        self.assertFalse((self.vault / "refreshed").exists())  # nothing new arrived
-        self.push_from(self.other_device(), "new.md", "new\n")
-        self.assertEqual(self.run_script("sync.py").returncode, 0)
-        self.assertTrue((self.vault / "refreshed").exists())
-
     def test_commit_failure_is_not_silent(self):
         (self.vault / "note.md").write_text("changed\n")
         git(self.vault, "config", "user.useConfigOnly", "true")

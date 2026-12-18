@@ -282,16 +282,17 @@ HAFIZA_KIT_SETTINGS="HAFIZA_MEMORY_DIR=memory HAFIZA_ACILIS_BUTCE=8000"
 
 set_hafiza_layout() {
   [ -f "$HAFIZA_CONF" ] || return 0
-  local missing="" kv
+  local -a missing=()
+  local kv
   for kv in $HAFIZA_KIT_SETTINGS; do
-    grep -qx "$kv" "$HAFIZA_CONF" || missing="$missing $kv"
+    grep -qx "$kv" "$HAFIZA_CONF" || missing+=("$kv")
   done
-  if [ -z "$missing" ]; then
+  if [ "${#missing[@]}" -eq 0 ]; then
     say "unchanged: $HAFIZA_CONF"
     return 0
   fi
   backup "$HAFIZA_CONF"
-  python3 - "$HAFIZA_CONF" $missing <<'PY'
+  python3 - "$HAFIZA_CONF" "${missing[@]}" <<'PY'
 import sys
 from pathlib import Path
 
@@ -305,7 +306,7 @@ for line in path.read_text(encoding="utf-8").splitlines():
     lines.append(line)
 path.write_text("\n".join(lines + list(todo.values())) + "\n", encoding="utf-8")
 PY
-  say "wrote: $HAFIZA_CONF ($(echo $missing))"
+  say "wrote: $HAFIZA_CONF (${missing[*]})"
 }
 
 # hafiza-ram.timer: every 30 minutes, pages old topic cards out of memory/Topics.md to the archive when

@@ -55,7 +55,7 @@ Başlangıç:
 Bitiş (her anlamlı işte). Anlamlı = dosya değiştiren, karar üreten ya da yarım kalan iş. Tek soruluk cevap kayıt istemez.
 - `__VAULT__/reports/` altına rapor (bölüm 3).
 - `__VAULT__/knowledge/reports-index.md` dosyasına bir satır: `- YYYY-AA-GG <rapor dosya adı>: <tek cümle>`.
-- `__VAULT__/memory/Sessions.md` en üstüne oturum kartı: başlık `## YYYY-AA-GG SS:DD · <etiket> · <oturum kimliği>` (saat `date '+%F %H:%M'`), altında üç satır: yapılan, doğrulanan, açık kalan.
+- `__VAULT__/memory/Sessions.md` en üstüne oturum kartı: başlık `## YYYY-AA-GG SS:DD · <etiket> · <oturum kimliği>` (saat `date '+%F %H:%M'`; istemci oturum kimliği vermiyorsa istemci adını yaz, ör. `· codex`, uydurma). İlk satır `- Ajan: <istemci/hesap adı>`, altında üç satır: yapılan, doğrulanan, açık kalan.
 - Kalıcı karar -> `knowledge/decisions.md`; ders -> `knowledge/lessons.md`.
 - Açık iş -> `__VAULT__/memory/Topics.md` içindeki konu kartını güncelle (`## Active Topics` altında `###` kart) ya da `knowledge/tasks.md` dosyasına bir satır ekle.
 - Kalıcı bilgi -> `hafiza write --topic "<konu>" --text "<bilgi>" --source <rapor yolu>`.

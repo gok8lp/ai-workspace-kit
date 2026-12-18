@@ -22,7 +22,7 @@ Kural sahibi: kullanıcı. Ayrıntı: `__WORKSPACE__/AGENTS.md` bölüm 6.
 Anlamlı iş = dosya değiştiren, karar üreten ya da yarım kalan iş. Tek soruluk cevap kayıt istemez.
 - Rapor: `__VAULT__/reports/` altına.
 - Dizin satırı: `knowledge/reports-index.md`.
-- `memory/Sessions.md` en üstüne oturum kartı (başlık `## YYYY-AA-GG SS:DD · <etiket> · <oturum kimliği>`; saat `date '+%F %H:%M'`).
+- `memory/Sessions.md` en üstüne oturum kartı (başlık `## YYYY-AA-GG SS:DD · <etiket> · <oturum kimliği>`; saat `date '+%F %H:%M'`; ilk satır `- Ajan: <istemci/hesap adı>`; oturum kimliği yoksa istemci adı, ör. `· codex`, uydurma).
 - Karar `knowledge/decisions.md`, ders `knowledge/lessons.md`.
 - Açık iş: `memory/Topics.md` içindeki konu kartı ya da `knowledge/tasks.md` dosyasına bir satır.
 - Kalıcı bilgi: `hafiza write --topic "<konu>" --text "<bilgi>" --source <rapor yolu>`.

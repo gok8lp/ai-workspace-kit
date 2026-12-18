@@ -22,7 +22,7 @@ Rules owner: the user. Details: `__WORKSPACE__/AGENTS.md` section 6.
 Meaningful work = changed files, produced a decision, or left work unfinished. A one-question answer needs no record.
 - Report: under `__VAULT__/reports/`.
 - Index line: `knowledge/reports-index.md`.
-- Session card at the top of `memory/Sessions.md` (heading `## YYYY-MM-DD HH:MM · <label> · <session id>`; time from `date '+%F %H:%M'`).
+- Session card at the top of `memory/Sessions.md` (heading `## YYYY-MM-DD HH:MM · <label> · <session id>`; time from `date '+%F %H:%M'`; first line `- Agent: <client/account name>`; no session id -> the client name, e.g. `· codex`, never invented).
 - Decision `knowledge/decisions.md`, lesson `knowledge/lessons.md`.
 - Open work: its topic card in `memory/Topics.md`, or a line in `knowledge/tasks.md`.
 - Lasting facts: `hafiza write --topic "<topic>" --text "<fact>" --source <report path>`.

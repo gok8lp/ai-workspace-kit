@@ -55,7 +55,7 @@ While working:
 End (for every meaningful job). Meaningful = changed files, produced a decision, or left work unfinished. A one-question answer needs no record.
 - Report under `__VAULT__/reports/` (section 3).
 - One line in `__VAULT__/knowledge/reports-index.md`: `- YYYY-MM-DD <report file name>: <one sentence>`.
-- A session card at the top of `__VAULT__/memory/Sessions.md`: heading `## YYYY-MM-DD HH:MM · <label> · <session id>` (time from `date '+%F %H:%M'`), then three lines: done, verified, open.
+- A session card at the top of `__VAULT__/memory/Sessions.md`: heading `## YYYY-MM-DD HH:MM · <label> · <session id>` (time from `date '+%F %H:%M'`; no session id from the client -> write the client name, e.g. `· codex`, never invent one). First line `- Agent: <client/account name>`, then three lines: done, verified, open.
 - Lasting decision -> `knowledge/decisions.md`; lesson -> `knowledge/lessons.md`.
 - Open work -> update its topic card in `__VAULT__/memory/Topics.md` (a `###` card under `## Active Topics`), or add a line to `knowledge/tasks.md`.
 - Lasting facts -> `hafiza write --topic "<topic>" --text "<fact>" --source <report path>`.

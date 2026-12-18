@@ -24,7 +24,7 @@ cd ai-workspace-kit
 ## Что изменится после установки
 
 - Создаётся хранилище «второй мозг»: заметки памяти (`memory/`), `knowledge/` и `reports/`.
-- Устанавливаются собственные skills (skill-manager, ai-team, agent-orchestration, original-work, brain-maintenance, brain-sync, team-board); сторонние skills скачиваются из первоисточника.
+- Устанавливаются собственные skills (skill-manager, ai-team, agent-orchestration, original-work, brain-maintenance, brain-audit, brain-doctor, brain-sync, team-board); сторонние skills скачиваются из первоисточника.
 - Регистрируются хуки (skill router, leader guard, hafiza) и локальные MCP-серверы (context7, team-board — доска сообщений на локальной SQLite).
 - Добавляются скрипты в bin: brain-search, skill-sync, ai-limits, brain-maintenance.
 - Вступают в силу правила работы: резервная копия → изменение → проверка → откат, отчёт обязателен. Синхронизация через git необязательна.

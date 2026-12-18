@@ -104,6 +104,8 @@ ai-workspace-kit/
     agent-orchestration/   leader mode, leader guard, finish guard, fleet supervisor, lane cards
     original-work/         creative work without AI slop
     brain-maintenance/     weekly brain upkeep
+    brain-audit/           read-only check that the memory notes are still true
+    brain-doctor/          health check of the brain setup (commands, links, hooks, budget, timers)
     brain-sync/            git sync of the vault, shared Claude memory, timers
     team-board/            how to use the team-board MCP
     context-budget/        how agents keep the start-of-session notes short (goes with tools/context-guard)
@@ -141,18 +143,20 @@ The vault is built from the kit's own templates. The memory engine is [layered-a
 
 Created only when missing; your edits are never overwritten (`--lang tr` gives Turkish starter text). In Claude Code the `hafiza` hooks show a short topic map at session start, watch the context size and send a notice when a long task ends. Lasting facts go in with a source: `hafiza write --topic T --text M --source <path>`.
 
+**Opening budget:** the installer sets `HAFIZA_ACILIS_BUTCE=8000` (characters for all start-of-session memory notes, the same 8,000 that `context-guard` checks). When the notes pass it, `hafiza` pages the oldest topic cards out of `Topics.md` into the archive word for word and leaves a one-line trace under `## Closed Topics`; nothing is deleted. With `--with-timer` on Linux, `hafiza-ram.timer` does this every 30 minutes without calling a model.
+
 More: [docs/brain.md](docs/brain.md).
 
 ## Skills and the skill router
 
-A fresh install has two kinds of skills, 56 in total:
+A fresh install has two kinds of skills, 58 in total:
 
 | Kind | Count | Where they come from |
 |---|---|---|
-| Kit skills | 8 | this repo (`skills/`) |
+| Kit skills | 10 | this repo (`skills/`) |
 | Third-party skills | 48 | downloaded from their original repos at a fixed commit (see the license table); skipped with `--no-skills` |
 
-With `--no-skills` you get 8. `skill-sync` links them into `~/.claude/skills`, `~/.codex/skills` and `~/.gemini/config/skills`.
+With `--no-skills` you get 10. `skill-sync` links them into `~/.claude/skills`, `~/.codex/skills` and `~/.gemini/config/skills`.
 
 The skill router hook reads each message and suggests matching skills (English and Turkish keywords; easy to extend). It never blocks the assistant.
 
@@ -274,6 +278,7 @@ It commits, rebases and pushes every 2 minutes and checks every 15 minutes. It n
 - **Safe to rerun:** unchanged files are skipped. A workspace `AGENTS.md` you wrote yourself is kept; the kit version is saved as `AGENTS.md.kit-new`.
 - **Update:** `git pull && ./install.sh` (updates the kit skills and the brain to the latest release). Third-party skills: `scripts/third-party-skills.sh --vault <vault> --update`, or `skill-source-update --dry-run` first.
 - **Uninstall:** `./uninstall.sh --dry-run`, then `./uninstall.sh`. It removes the command links (restoring any file they replaced), the kit's hook entries, the pointer blocks, the MCP entries it added, context-guard (with its timer, and its `budgets.toml` if you did not change it), the settings/instruction files the installer itself created once they are empty again, and the config. Your vault, notes and context-guard backups stay.
+- **`--with-timer`:** adds two user timers: context-guard `fix` + `check` every Sunday (systemd or launchd), and on Linux `hafiza-ram.timer`, the 30-minute memory drain (needs the brain, so not with `--no-brain`).
 - **Check the kit itself:** `scripts/verify.sh` (syntax, tests, shellcheck, JSON/SVG, privacy scan).
 
 Requirements: `bash`, `git`, `python3` 3.10+. Optional: `uv` (team-board MCP), `codexbar` (`ai-limits`), `claude`, `codex`, `agy`/`gemini`.

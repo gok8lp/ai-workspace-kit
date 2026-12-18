@@ -104,6 +104,8 @@ ai-workspace-kit/
     agent-orchestration/   lider modu, lider bekçisi, bitiş bekçisi, filo gözeticisi, lane kartları
     original-work/         AI slop'u olmadan yaratıcı iş
     brain-maintenance/     haftalık hafıza bakımı
+    brain-audit/           hafıza notlarının hâlâ doğru olup olmadığını salt okunur denetler
+    brain-doctor/          beyin kurulumunun sağlık kontrolü (komutlar, bağlantılar, hook'lar, bütçe, zamanlayıcılar)
     brain-sync/            vault'un git ile eşitlenmesi, ortak Claude hafızası, zamanlayıcılar
     team-board/            team-board MCP'nin kullanımı
     context-budget/        ajanlar oturum başı notlarını nasıl kısa tutar (tools/context-guard ile birlikte)
@@ -141,18 +143,20 @@ Vault kit'in kendi şablonlarından kurulur. Hafıza motoru [layered-agent-memor
 
 Yalnız yoksa oluşturulur; senin düzenlemelerinin üzerine yazılmaz (`--lang tr` Türkçe başlangıç metni verir). Claude Code'da `hafiza` hook'ları oturum başında kısa bir konu haritası gösterir, bağlam boyutunu izler ve uzun bir iş bitince bildirim gönderir. Kalıcı bilgi kaynağıyla yazılır: `hafiza write --topic K --text M --source <yol>`.
 
+**Açılış bütçesi:** kurulum `HAFIZA_ACILIS_BUTCE=8000` yazar (oturum başında okunan tüm hafıza notları için karakter sınırı; `context-guard`'ın denetlediği 8.000 ile aynı). Notlar bunu aşınca `hafiza` en eski konu kartlarını `Topics.md`'den arşive kelimesi kelimesine taşır ve `## Closed Topics` altında tek satırlık iz bırakır; hiçbir şey silinmez. Linux'ta `--with-timer` ile `hafiza-ram.timer` bunu 30 dakikada bir, model çağırmadan yapar.
+
 Ayrıntı: [docs/brain.md](docs/brain.md) (İngilizce).
 
 ## Skill'ler ve skill yönlendirici
 
-Yeni bir kurulumda iki tür skill vardır, toplam 56:
+Yeni bir kurulumda iki tür skill vardır, toplam 58:
 
 | Tür | Sayı | Nereden gelir |
 |---|---|---|
-| Kit skill'leri | 8 | bu depo (`skills/`) |
+| Kit skill'leri | 10 | bu depo (`skills/`) |
 | Üçüncü taraf skill'ler | 48 | kendi depolarından sabit bir commit'te indirilir (lisans tablosuna bak); `--no-skills` ile atlanır |
 
-`--no-skills` ile 8 skill olur. `skill-sync` hepsini `~/.claude/skills`, `~/.codex/skills` ve `~/.gemini/config/skills` altına bağlar.
+`--no-skills` ile 10 skill olur. `skill-sync` hepsini `~/.claude/skills`, `~/.codex/skills` ve `~/.gemini/config/skills` altına bağlar.
 
 Skill yönlendirici hook her mesajı okur ve uyan skill'leri önerir (İngilizce ve Türkçe anahtar kelimeler; kolayca genişletilir). Asistanı hiçbir zaman durdurmaz.
 
@@ -274,6 +278,7 @@ python3 <vault>/.agents/skills/brain-sync/scripts/check.py --short              
 - **Tekrar çalıştırmak güvenli:** değişmeyen dosyalar atlanır. Çalışma alanında kendi yazdığın bir `AGENTS.md` varsa korunur; kit sürümü `AGENTS.md.kit-new` olarak kaydedilir.
 - **Güncelleme:** `git pull && ./install.sh` (kit skill'lerini ve beyni en son sürüme günceller). Üçüncü taraf skill'ler: `scripts/third-party-skills.sh --vault <vault> --update`, ya da önce `skill-source-update --dry-run`.
 - **Kaldırma:** önce `./uninstall.sh --dry-run`, sonra `./uninstall.sh`. Komut bağlantılarını (yerine geçtikleri dosyayı yedekten geri koyarak), kit hook kayıtlarını, işaretçi bloklarını, eklediği MCP kayıtlarını, context-guard'ı (zamanlayıcısıyla ve değiştirmediysen `budgets.toml` dosyasıyla), kurulumun kendisinin oluşturup yeniden boş kalan ayar/talimat dosyalarını ve ayar dosyasını kaldırır. Vault, notlar ve context-guard yedekleri kalır.
+- **`--with-timer`:** iki kullanıcı zamanlayıcısı ekler: her pazar context-guard `fix` + `check` (systemd ya da launchd) ve Linux'ta 30 dakikalık hafıza boşaltma `hafiza-ram.timer` (beyin gerekir, `--no-brain` ile kurulmaz).
 - **Kit'in kendisini denetle:** `scripts/verify.sh` (sözdizimi, testler, shellcheck, JSON/SVG, gizlilik taraması).
 
 Gereksinimler: `bash`, `git`, `python3` 3.10+. İsteğe bağlı: `uv` (team-board MCP), `codexbar` (`ai-limits`), `claude`, `codex`, `agy`/`gemini`.

@@ -56,6 +56,8 @@ Skills marked (3p) are third-party; `scripts/third-party-skills.sh` in the kit i
 | Messages between agents, shared board | team-board (local MCP) |
 | Brain maintenance questions and jobs | brain-maintenance |
 | Brain vault git sync check, new device setup | brain-sync |
+| Are the memory notes still true? (only when asked) | brain-audit |
+| Is the brain setup working? hooks, timers, budget, links | brain-doctor |
 | Search the brain | `brain-search "<topic>"` (command) |
 | Creative or "free style" work | original-work |
 | Library / framework API docs | context7 MCP (`resolve-library-id`, then `query-docs`) |

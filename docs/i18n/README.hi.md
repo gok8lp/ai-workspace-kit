@@ -24,7 +24,7 @@ cd ai-workspace-kit
 ## इंस्टॉल करने पर क्या बदलता है
 
 - सेकंड-ब्रेन वॉल्ट बनता है: मेमोरी नोट्स (`memory/`), `knowledge/` और `reports/`।
-- अपने skills (skill-manager, ai-team, agent-orchestration, original-work, brain-maintenance, brain-sync, team-board) इंस्टॉल होते हैं; तीसरे पक्ष के skills उनके स्रोत से डाउनलोड होते हैं।
+- अपने skills (skill-manager, ai-team, agent-orchestration, original-work, brain-maintenance, brain-audit, brain-doctor, brain-sync, team-board) इंस्टॉल होते हैं; तीसरे पक्ष के skills उनके स्रोत से डाउनलोड होते हैं।
 - hooks (skill router, leader guard, hafiza) और लोकल MCP सर्वर (context7, team-board — लोकल SQLite पर संदेश बोर्ड) रजिस्टर होते हैं।
 - bin में स्क्रिप्ट जुड़ती हैं: brain-search, skill-sync, ai-limits, brain-maintenance।
 - काम के नियम लागू होते हैं: बैकअप → बदलाव → जाँच → रोलबैक, रिपोर्ट अनिवार्य। git सिंक वैकल्पिक है।

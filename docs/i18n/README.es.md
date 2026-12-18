@@ -24,7 +24,7 @@ cd ai-workspace-kit
 ## Qué cambia al instalar
 
 - Se crea un vault de segundo cerebro: notas de memoria (`memory/`), `knowledge/` y `reports/`.
-- Se instalan las skills propias (skill-manager, ai-team, agent-orchestration, original-work, brain-maintenance, brain-sync, team-board); las de terceros se descargan de su fuente.
+- Se instalan las skills propias (skill-manager, ai-team, agent-orchestration, original-work, brain-maintenance, brain-audit, brain-doctor, brain-sync, team-board); las de terceros se descargan de su fuente.
 - Se registran hooks (skill router, leader guard, hafiza) y servidores MCP locales (context7, team-board, un tablero de mensajes en SQLite local).
 - Se añaden scripts en bin: brain-search, skill-sync, ai-limits, brain-maintenance.
 - Se aplican reglas de trabajo: copia de seguridad → cambio → verificación → rollback, con informe obligatorio. La sincronización con git es opcional.

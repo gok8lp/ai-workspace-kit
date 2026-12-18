@@ -11,6 +11,8 @@ A skill is a folder with a `SKILL.md` that tells an agent the best known way to 
 | `agent-orchestration` | Leader mode: split work into lanes, pick models by quota, independent checks; leader guard, finish guard, fleet supervisor |
 | `original-work` | Creative work without generic "AI slop"; slop sign list; unslop step for UI |
 | `brain-maintenance` | Weekly brain upkeep: questions for the user, jobs for the agent |
+| `brain-audit` | Read-only check that the memory notes (topic cards, session cards, rules, tasks) are still true; only when the user asks |
+| `brain-doctor` | Health check of the brain setup: commands on PATH, skill links, hooks, memory budget, timers, device sync |
 | `brain-sync` | Keep the vault in sync with a private git remote across devices; shared Claude memory |
 | `team-board` | Using the local team-board MCP (messages between agents, brain search) |
 | `context-budget` | How agents keep the start-of-session notes short (goes with `context-guard`) |

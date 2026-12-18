@@ -11,6 +11,7 @@
 #   --no-hooks        do not touch Claude Code / Codex hook settings
 #   --no-mcp          do not register MCP servers
 #   --with-timer      also run context-guard weekly (systemd user timer on Linux, launchd on macOS)
+#                     and, on Linux, hafiza's 30-minute memory drain (hafiza-ram.timer)
 #   -h, --help        this help
 #
 # Safe to run again: unchanged files are skipped. Every file it changes is first copied to
@@ -25,10 +26,10 @@ BIN_DIR="$HOME/.local/bin"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 # layered-agent-memory, the memory engine (`hafiza`). Bump HAFIZA_REF to update it.
 HAFIZA_REPO="${AI_KIT_HAFIZA_REPO:-https://github.com/gok8lp/layered-agent-memory.git}"
-HAFIZA_REF="fc370ca8d70f595038da40d76d50953c2ad53493"
+HAFIZA_REF="3f2b9515485653a1e2b43e93491112aa1d20979f"
 HAFIZA_HOME="$HOME/.local/share/layered-agent-memory"
 HAFIZA_CONF="$HOME/.config/hafiza/env"
-OWN_SKILLS="skill-manager ai-team agent-orchestration original-work brain-maintenance brain-sync team-board context-budget"
+OWN_SKILLS="skill-manager ai-team agent-orchestration original-work brain-maintenance brain-audit brain-doctor brain-sync team-board context-budget"
 BIN_TOOLS="ai-limits brain-search skill-sync brain-maintenance"
 CG_HOME="$HOME/.local/share/context-guard"
 CG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/context-guard/budgets.toml"
@@ -275,23 +276,56 @@ fetch_hafiza() {
 }
 
 # hafiza reads Topics.md / Sessions.md from <vault>/memory.
+# hafiza settings the kit owns: the memory/ layout and the same opening budget as context-guard
+# (opening_total in budgets.toml), so the two never pull the notes toward different sizes.
+HAFIZA_KIT_SETTINGS="HAFIZA_MEMORY_DIR=memory HAFIZA_ACILIS_BUTCE=8000"
+
 set_hafiza_layout() {
   [ -f "$HAFIZA_CONF" ] || return 0
-  if grep -qx 'HAFIZA_MEMORY_DIR=memory' "$HAFIZA_CONF"; then
+  local missing="" kv
+  for kv in $HAFIZA_KIT_SETTINGS; do
+    grep -qx "$kv" "$HAFIZA_CONF" || missing="$missing $kv"
+  done
+  if [ -z "$missing" ]; then
     say "unchanged: $HAFIZA_CONF"
     return 0
   fi
   backup "$HAFIZA_CONF"
-  python3 - "$HAFIZA_CONF" <<'PY'
+  python3 - "$HAFIZA_CONF" $missing <<'PY'
 import sys
 from pathlib import Path
 
-path = Path(sys.argv[1])
-lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.split("=", 1)[0] != "HAFIZA_MEMORY_DIR"]
-lines.append("HAFIZA_MEMORY_DIR=memory")
-path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+path, pairs = Path(sys.argv[1]), sys.argv[2:]
+todo = {p.split("=", 1)[0]: p for p in pairs}
+lines = []
+for line in path.read_text(encoding="utf-8").splitlines():
+    key = line.split("=", 1)[0]
+    if key in todo:
+        line = todo.pop(key)  # replace in place, next to its comment
+    lines.append(line)
+path.write_text("\n".join(lines + list(todo.values())) + "\n", encoding="utf-8")
 PY
-  say "wrote: $HAFIZA_CONF (HAFIZA_MEMORY_DIR=memory)"
+  say "wrote: $HAFIZA_CONF ($(echo $missing))"
+}
+
+# hafiza-ram.timer: every 30 minutes, pages old topic cards out of memory/Topics.md to the archive when
+# the start-of-session notes pass the opening budget (no model call). Linux + --with-timer only.
+install_hafiza_timer() {
+  [ "$with_timer" -eq 1 ] && [ "$with_brain" -eq 1 ] || return 0
+  [ "$(uname -s)" = "Linux" ] && command -v systemctl >/dev/null 2>&1 || return 0
+  local src="$STATE_DIR/layered-agent-memory/systemd" units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  if [ "$dry_run" -eq 1 ]; then
+    say "[dry-run] copy hafiza-ram.service/.timer to $units and enable the timer"
+    return 0
+  fi
+  [ -f "$src/hafiza-ram.timer" ] || { warn "hafiza-ram.timer not found in $src; memory drain timer not installed"; return 0; }
+  mkdir -p "$units"
+  cp "$src/hafiza-ram.service" "$src/hafiza-ram.timer" "$units/"
+  if systemctl --user daemon-reload && systemctl --user enable --now hafiza-ram.timer; then
+    say "memory drain timer: systemd user timer hafiza-ram.timer (every 30 min)"
+  else
+    warn "could not enable hafiza-ram.timer (no systemd user session?); units are in $units"
+  fi
 }
 
 install_vault_skeleton() {
@@ -754,6 +788,7 @@ main() {
   check_requirements
   install_vault_skeleton
   install_hafiza
+  install_hafiza_timer
   install_vault_gitignore
   install_workspace_templates
   install_own_skills

@@ -5,7 +5,7 @@ The brain is a folder of Markdown notes (an Obsidian-compatible vault). The kit 
 ## What install.sh does
 1. Creates the vault skeleton from `templates/vault/` (`templates/tr/vault/` with `--lang tr`): `memory/`, `knowledge/`, `reports/`. A file that already exists is kept as it is.
 2. Fetches layered-agent-memory at a pinned commit (`HAFIZA_REF` in `install.sh`) with `git`, checks that the checkout is that commit and runs its own `install.sh --vault <vault>`. That puts the program in `~/.local/share/layered-agent-memory`, the command in `~/.local/bin/hafiza` and the settings in `~/.config/hafiza/env`.
-3. Sets `HAFIZA_MEMORY_DIR=memory` in `~/.config/hafiza/env`.
+3. Sets `HAFIZA_MEMORY_DIR=memory` and `HAFIZA_ACILIS_BUTCE=8000` (the opening budget, same as context-guard's 8,000) in `~/.config/hafiza/env`. With `--with-timer` on Linux it also enables `hafiza-ram.timer`.
 4. Adds the three `hafiza` hooks to Claude Code (see [hooks.md](hooks.md)).
 
 `--no-brain` skips steps 2-4; the skeleton is always created. To try a local copy of layered-agent-memory, set `AI_KIT_HAFIZA_SRC=<folder>`. To update hafiza, change `HAFIZA_REF` and run `./install.sh` again.
@@ -32,7 +32,7 @@ The kit's own rules live one level up, in the **workspace** folder (`~/ai-worksp
 ## End of work
 For every meaningful job (changed files, a decision, or unfinished work) the agent writes:
 - a report in `reports/` and one line in `knowledge/reports-index.md`,
-- a session card at the top of `memory/Sessions.md`,
+- a session card at the top of `memory/Sessions.md` (first line `- Agent: <client/account name>`; no session id -> the client name, never invented),
 - decisions in `knowledge/decisions.md`, lessons in `knowledge/lessons.md`,
 - open work as a topic card in `memory/Topics.md` or a line in `knowledge/tasks.md`,
 - lasting facts with a source: `hafiza write --topic "<topic>" --text "<fact>" --source <report path>`.
@@ -43,6 +43,7 @@ The finish guard (Codex, agy) checks that `memory/Sessions.md` or `reports/` cha
 - `hafiza map`: the short topic map the session-start hook shows.
 - `hafiza open "<title>"`: one full topic card.
 - `hafiza ram`: how full the memory notes are; `hafiza ram --drain` moves old session cards to an archive.
+  When the notes pass the opening budget it also pages the oldest topic cards out of `Topics.md` (word for word, with a one-line trace under `## Closed Topics`). `hafiza-ram.timer` (`--with-timer`, Linux) runs this every 30 minutes, no model call.
 - `hafiza facts search <words>`: sourced facts.
 - `hafiza sources audit <files>`: lines without a date or a source.
 

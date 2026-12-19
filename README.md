@@ -143,7 +143,7 @@ The vault is built from the kit's own templates. The memory engine is [layered-a
 
 Created only when missing; your edits are never overwritten (`--lang tr` gives Turkish starter text). In Claude Code the `hafiza` hooks show a short topic map at session start, watch the context size and send a notice when a long task ends. Lasting facts go in with a source: `hafiza write --topic T --text M --source <path>`.
 
-**Opening budget:** the installer sets `HAFIZA_ACILIS_BUTCE=8000` (characters for all start-of-session memory notes, the same 8,000 that `context-guard` checks). When the notes pass it, `hafiza` pages the oldest topic cards out of `Topics.md` into the archive word for word and leaves a one-line trace under `## Closed Topics`; nothing is deleted. With `--with-timer` on Linux, `hafiza-ram.timer` does this every 30 minutes without calling a model.
+**Opening budget:** the installer sets `HAFIZA_ACILIS_BUTCE=8000` (characters for all start-of-session memory notes, the same 8,000 that `context-guard` checks) and `HAFIZA_KONU_HEDEF=1400` for `Topics.md`, so `hafiza` starts at context-guard's 2,000-character Topics budget and stops below its warning line. When the notes pass it, `hafiza` pages the oldest topic cards out of `Topics.md` into the archive word for word and leaves a one-line trace under `## Closed Topics`; nothing is deleted. With `--with-timer` on Linux, `hafiza-ram.timer` does this every 30 minutes without calling a model.
 
 More: [docs/brain.md](docs/brain.md).
 

@@ -143,7 +143,7 @@ Vault kit'in kendi şablonlarından kurulur. Hafıza motoru [layered-agent-memor
 
 Yalnız yoksa oluşturulur; senin düzenlemelerinin üzerine yazılmaz (`--lang tr` Türkçe başlangıç metni verir). Claude Code'da `hafiza` hook'ları oturum başında kısa bir konu haritası gösterir, bağlam boyutunu izler ve uzun bir iş bitince bildirim gönderir. Kalıcı bilgi kaynağıyla yazılır: `hafiza write --topic K --text M --source <yol>`.
 
-**Açılış bütçesi:** kurulum `HAFIZA_ACILIS_BUTCE=8000` yazar (oturum başında okunan tüm hafıza notları için karakter sınırı; `context-guard`'ın denetlediği 8.000 ile aynı). Notlar bunu aşınca `hafiza` en eski konu kartlarını `Topics.md`'den arşive kelimesi kelimesine taşır ve `## Closed Topics` altında tek satırlık iz bırakır; hiçbir şey silinmez. Linux'ta `--with-timer` ile `hafiza-ram.timer` bunu 30 dakikada bir, model çağırmadan yapar.
+**Açılış bütçesi:** kurulum `HAFIZA_ACILIS_BUTCE=8000` yazar (oturum başında okunan tüm hafıza notları için karakter sınırı; `context-guard`'ın denetlediği 8.000 ile aynı) ve `Topics.md` için `HAFIZA_KONU_HEDEF=1400` yazar; böylece `hafiza` context-guard'ın 2.000 karakterlik Topics bütçesinde başlar, uyarı çizgisinin altında durur. Notlar bunu aşınca `hafiza` en eski konu kartlarını `Topics.md`'den arşive kelimesi kelimesine taşır ve `## Closed Topics` altında tek satırlık iz bırakır; hiçbir şey silinmez. Linux'ta `--with-timer` ile `hafiza-ram.timer` bunu 30 dakikada bir, model çağırmadan yapar.
 
 Ayrıntı: [docs/brain.md](docs/brain.md) (İngilizce).
 

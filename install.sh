@@ -278,7 +278,9 @@ fetch_hafiza() {
 # hafiza reads Topics.md / Sessions.md from <vault>/memory.
 # hafiza settings the kit owns: the memory/ layout and the same opening budget as context-guard
 # (opening_total in budgets.toml), so the two never pull the notes toward different sizes.
-HAFIZA_KIT_SETTINGS="HAFIZA_MEMORY_DIR=memory HAFIZA_ACILIS_BUTCE=8000"
+# HAFIZA_KONU_HEDEF=1400: hafiza drains Topics.md when it reaches 1400 + 600 = 2000 chars (context-guard's
+# Topics budget) and stops at 1400, under context-guard's 85% warning line (1700).
+HAFIZA_KIT_SETTINGS="HAFIZA_MEMORY_DIR=memory HAFIZA_ACILIS_BUTCE=8000 HAFIZA_KONU_HEDEF=1400"
 
 set_hafiza_layout() {
   [ -f "$HAFIZA_CONF" ] || return 0

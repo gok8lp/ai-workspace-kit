@@ -5,7 +5,7 @@ The brain is a folder of Markdown notes (an Obsidian-compatible vault). The kit 
 ## What install.sh does
 1. Creates the vault skeleton from `templates/vault/` (`templates/tr/vault/` with `--lang tr`): `memory/`, `knowledge/`, `reports/`. A file that already exists is kept as it is.
 2. Fetches layered-agent-memory at a pinned commit (`HAFIZA_REF` in `install.sh`) with `git`, checks that the checkout is that commit and runs its own `install.sh --vault <vault>`. That puts the program in `~/.local/share/layered-agent-memory`, the command in `~/.local/bin/hafiza` and the settings in `~/.config/hafiza/env`.
-3. Sets `HAFIZA_MEMORY_DIR=memory` and `HAFIZA_ACILIS_BUTCE=8000` (the opening budget, same as context-guard's 8,000) in `~/.config/hafiza/env`. With `--with-timer` on Linux it also enables `hafiza-ram.timer`.
+3. Sets `HAFIZA_MEMORY_DIR=memory`, `HAFIZA_ACILIS_BUTCE=8000` (the opening budget, same as context-guard's 8,000) and `HAFIZA_KONU_HEDEF=1400` (Topics.md drains at 2,000 = context-guard's Topics budget, stops at 1,400) in `~/.config/hafiza/env`. With `--with-timer` on Linux it also enables `hafiza-ram.timer`.
 4. Adds the three `hafiza` hooks to Claude Code (see [hooks.md](hooks.md)).
 
 `--no-brain` skips steps 2-4; the skeleton is always created. To try a local copy of layered-agent-memory, set `AI_KIT_HAFIZA_SRC=<folder>`. To update hafiza, change `HAFIZA_REF` and run `./install.sh` again.
